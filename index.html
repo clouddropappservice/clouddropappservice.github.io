@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudDrop — Transferencia P2P Cifrada sin Límites</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --border: #1f2a44;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #131d36 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .container {
+      width: 100%;
+      max-width: 540px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      display: grid;
+      place-items: center;
+      font-size: 1.15rem;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.78rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+      animation: pulse 1.5s infinite;
+    }
+    .dot.online { background: var(--accent); animation: none; }
+    .dot.error { background: var(--danger); animation: none; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .dropzone {
+      border: 2px dashed #2d3d63;
+      border-radius: 16px;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: rgba(11, 15, 25, 0.45);
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .dropzone-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .dropzone h2 { font-size: 1.08rem; margin-bottom: 0.35rem; }
+    .dropzone p { font-size: 0.85rem; color: var(--muted); }
+    .hidden { display: none !important; }
+    .panel {
+      background: rgba(11, 15, 25, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      margin-top: 1.25rem;
+    }
+    .file-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .file-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+      word-break: break-all;
+    }
+    .file-size {
+      font-size: 0.8rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .link-box {
+      display: flex;
+      gap: 0.5rem;
+      margin: 0.75rem 0;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: #090d16;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      outline: none;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: #1e293b;
+      border: 1px solid #334155;
+      width: 100%;
+      margin-top: 0.6rem;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #273549; }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      width: 100%;
+      margin-top: 0.6rem;
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.25); }
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: #090d16;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0.85rem 0 0.45rem;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.15s linear;
+    }
+    .status-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.5rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--muted);
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">☁️</div>
+        <span>CloudDrop</span>
+      </div>
+      <div class="status-pill">
+        <span id="serverDot" class="dot"></span>
+        <span id="serverStatus">Conectando servidor...</span>
+      </div>
+    </header>
+
+    <!-- VISTA EMISOR -->
+    <div id="senderView">
+      <div id="dropzone" class="dropzone">
+        <div class="dropzone-icon">📤</div>
+        <h2>Arrastra un archivo aquí o haz clic para elegir</h2>
+        <p>Envío directo P2P sin límite de tamaño • Cifrado AES-256-GCM en tu navegador</p>
+        <input type="file" id="fileInput" class="hidden" />
+      </div>
+
+      <div id="sharePanel" class="panel hidden">
+        <div class="file-meta">
+          <span id="senderFileName" class="file-name">archivo.zip</span>
+          <span id="senderFileSize" class="file-size">0 MB</span>
+        </div>
+
+        <p class="status-text">Comparte este enlace seguro (la clave nunca sale de tu dispositivo):</p>
+        <div class="link-box">
+          <input type="text" id="shareLink" readonly />
+          <button id="copyBtn">Copiar</button>
+        </div>
+
+        <div class="progress-wrap">
+          <div id="senderProgress" class="progress-bar"></div>
+        </div>
+        <p id="senderStatus" class="status-text">Esperando conexión directa P2P del receptor...</p>
+
+        <button id="mailboxBtn" class="btn-secondary">
+          📦 Subir al Buzón Volátil (si el receptor no está en línea • máx. 300 MB)
+        </button>
+        <button id="burnBtn" class="btn-danger hidden">
+          🔥 Destruir archivo del servidor ahora
+        </button>
+        <button id="resetSenderBtn" class="btn-secondary">Enviar otro archivo</button>
+      </div>
+    </div>
+
+    <!-- VISTA RECEPTOR -->
+    <div id="receiverView" class="hidden">
+      <div class="panel">
+        <div class="file-meta">
+          <span id="receiverFileName" class="file-name">Preparando recepción cifrada...</span>
+          <span id="receiverFileSize" class="file-size"></span>
+        </div>
+
+        <div class="progress-wrap">
+          <div id="receiverProgress" class="progress-bar"></div>
+        </div>
+        <p id="receiverStatus" class="status-text">Conectando con la sala segura...</p>
+
+        <button id="manualMailboxBtn" class="btn-secondary hidden">
+          📥 Descargar desde el Buzón Volátil
+        </button>
+        <button id="newTransferBtn" class="btn-secondary hidden">
+          Enviar un archivo nuevo
+        </button>
+      </div>
+    </div>
+
+    <div class="badge-row">
+      <span>🔒 Cifrado Zero-Knowledge (AES-GCM)</span>
+      <span>⚡ WebRTC P2P + Buzón Autodestructivo</span>
+    </div>
+  </div>
+
+  <script>
+    const BACKEND_URL = "https://clouddrop-relay.onrender.com";
+    const WS_URL = BACKEND_URL.replace(/^http/, "ws");
+    const MAX_MAILBOX_BYTES = 300 * 1024 * 1024;
+    const CHUNK_SIZE = 64 * 1024; // 64 KB por paquete WebRTC
+
+    const ICE_SERVERS = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
+
+    // --- UTILIDADES ---
+    function formatBytes(bytes) {
+      if (bytes === 0) return "0 B";
+      const k = 1024;
+      const sizes = ["B", "KB", "MB", "GB", "TB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+    }
+
+    function generateRoomId(len = 16) {
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      const arr = new Uint8Array(len);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, x => chars[x % chars.length]).join("");
+    }
+
+    function bufToBase64Url(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function base64UrlToBuf(str) {
+      const base64 = str.replace(/-/g, "+").replace(/_/g, "/");
+      const pad = base64.length % 4 ? "=".repeat(4 - (base64.length % 4)) : "";
+      const bin = atob(base64 + pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    // --- CRIPTOGRAFÍA AES-256-GCM EN EL NAVEGADOR ---
+    async function generateCryptoKey() {
+      return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+    }
+
+    async function exportKeyString(key) {
+      const raw = await crypto.subtle.exportKey("raw", key);
+      return bufToBase64Url(raw);
+    }
+
+    async function importKeyString(str) {
+      const raw = base64UrlToBuf(str);
+      return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+    }
+
+    async function encryptBuffer(key, plainBuffer) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plainBuffer);
+      const out = new Uint8Array(12 + cipher.byteLength);
+      out.set(iv, 0);
+      out.set(new Uint8Array(cipher), 12);
+      return out.buffer;
+    }
+
+    async function decryptBuffer(key, packedBuffer) {
+      const data = new Uint8Array(packedBuffer);
+      const iv = data.slice(0, 12);
+      const cipher = data.slice(12);
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+    }
+
+    // --- DESPERTAR Y MONITOREAR SERVIDOR RENDER ---
+    async function wakeServer() {
+      const dot = document.getElementById("serverDot");
+      const label = document.getElementById("serverStatus");
+      let attempts = 0;
+      while (attempts < 15) {
+        try {
+          const res = await fetch(`${BACKEND_URL}/`, { cache: "no-store" });
+          if (res.ok) {
+            dot.className = "dot online";
+            label.textContent = "Servidor en línea";
+            return true;
+          }
+        } catch (e) {}
+        attempts++;
+        label.textContent = `Despertando servidor... (${attempts * 4}s)`;
+        await new Promise(r => setTimeout(r, 4000));
+      }
+      dot.className = "dot error";
+      label.textContent = "Servidor sin respuesta";
+      return false;
+    }
+
+    // --- VARIABLES DE ESTADO ---
+    let currentRoom = null;
+    let cryptoKey = null;
+    let selectedFile = null;
+    let ws = null;
+    let pc = null;
+    let dc = null;
+    let mailboxUploaded = false;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const incomingRoom = urlParams.get("r");
+    const incomingKey = window.location.hash.slice(1);
+
+    // --- INICIALIZACIÓN ---
+    (async function init() {
+      await wakeServer();
+      if (incomingRoom && incomingKey) {
+        startReceiver(incomingRoom, incomingKey);
+      } else {
+        setupSenderUI();
+      }
+    })();
+
+    // ==========================================
+    // MODO EMISOR (SENDER)
+    // ==========================================
+    function setupSenderUI() {
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("fileInput");
+
+      dropzone.addEventListener("click", () => fileInput.click());
+      dropzone.addEventListener("dragover", e => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", e => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files.length) handleFileChosen(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files.length) handleFileChosen(fileInput.files[0]);
+      });
+
+      document.getElementById("copyBtn").addEventListener("click", async () => {
+        const linkInput = document.getElementById("shareLink");
+        await navigator.clipboard.writeText(linkInput.value);
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "¡Copiado!";
+        setTimeout(() => (btn.textContent = "Copiar"), 2000);
+      });
+
+      document.getElementById("mailboxBtn").addEventListener("click", uploadToMailbox);
+      document.getElementById("burnBtn").addEventListener("click", burnMailboxFile);
+      document.getElementById("resetSenderBtn").addEventListener("click", () => window.location.reload());
+    }
+
+    async function handleFileChosen(file) {
+      selectedFile = file;
+      currentRoom = generateRoomId(16);
+      cryptoKey = await generateCryptoKey();
+      const keyStr = await exportKeyString(cryptoKey);
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const fullLink = `${baseUrl}?r=${currentRoom}#${keyStr}`;
+
+      document.getElementById("dropzone").classList.add("hidden");
+      document.getElementById("sharePanel").classList.remove("hidden");
+      document.getElementById("senderFileName").textContent = file.name;
+      document.getElementById("senderFileSize").textContent = formatBytes(file.size);
+      document.getElementById("shareLink").value = fullLink;
+
+      const mailboxBtn = document.getElementById("mailboxBtn");
+      if (file.size > MAX_MAILBOX_BYTES) {
+        mailboxBtn.disabled = true;
+        mailboxBtn.textContent = "⚠️ Archivo > 300 MB: mantén esta pestaña abierta para envío P2P directo";
+      }
+
+      connectSenderSignaling();
+    }
+
+    function connectSenderSignaling() {
+      ws = new WebSocket(`${WS_URL}/ws/${currentRoom}`);
+
+      ws.onmessage = async event => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === "peer-joined" || (msg.type === "joined" && msg.peers > 1)) {
+          document.getElementById("senderStatus").textContent = "Receptor conectado. Negociando túnel directo P2P...";
+          await startSenderWebRTC();
+        } else if (msg.type === "answer" && pc) {
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        } else if (msg.type === "ice" && pc && msg.candidate) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (e) {}
+        } else if (msg.type === "peer-left") {
+          document.getElementById("senderStatus").textContent = "El receptor se desconectó.";
+        }
+      };
+    }
+
+    async function startSenderWebRTC() {
+      if (pc) pc.close();
+      pc = new RTCPeerConnection(ICE_SERVERS);
+
+      pc.onicecandidate = event => {
+        if (event.candidate && ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "ice", candidate: event.candidate }));
+        }
+      };
+
+      dc = pc.createDataChannel("clouddrop", { ordered: true });
+      dc.binaryType = "arraybuffer";
+      dc.bufferedAmountLowThreshold = 512 * 1024;
+
+      dc.onopen = () => streamFileOverDataChannel();
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      ws.send(JSON.stringify({ type: "offer", sdp: offer }));
+    }
+
+    async function sendEncryptedPacket(typeByte, payloadBuffer) {
+      const plain = new Uint8Array(1 + payloadBuffer.byteLength);
+      plain[0] = typeByte;
+      plain.set(new Uint8Array(payloadBuffer), 1);
+      const encrypted = await encryptBuffer(cryptoKey, plain.buffer);
+
+      if (dc.bufferedAmount > 1024 * 1024) {
+        await new Promise(resolve => {
+          dc.onbufferedamountlow = () => {
+            dc.onbufferedamountlow = null;
+            resolve();
+          };
+        });
+      }
+      dc.send(encrypted);
+    }
+
+    async function streamFileOverDataChannel() {
+      const statusEl = document.getElementById("senderStatus");
+      const progressEl = document.getElementById("senderProgress");
+      statusEl.textContent = "⚡ Enviando archivo cifrado directo P2P...";
+
+      // 1. Enviar metadatos cifrados (Tipo 1)
+      const meta = JSON.stringify({
+        name: selectedFile.name,
+        type: selectedFile.type || "application/octet-stream",
+        size: selectedFile.size
+      });
+      await sendEncryptedPacket(1, new TextEncoder().encode(meta).buffer);
+
+      // 2. Enviar fragmentos cifrados (Tipo 2)
+      let offset = 0;
+      while (offset < selectedFile.size) {
+        const slice = selectedFile.slice(offset, offset + CHUNK_SIZE);
+        const buf = await slice.arrayBuffer();
+        await sendEncryptedPacket(2, buf);
+        offset += buf.byteLength;
+
+        const pct = Math.min(100, Math.round((offset / selectedFile.size) * 100));
+        progressEl.style.width = pct + "%";
+        statusEl.textContent = `⚡ Enviando P2P: ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
+      }
+
+      // 3. Enviar fin de transmisión (Tipo 3)
+      await sendEncryptedPacket(3, new ArrayBuffer(0));
+      statusEl.textContent = "✅ ¡Transferencia P2P completada con éxito!";
+    }
+
+    async function uploadToMailbox() {
+      if (!selectedFile || selectedFile.size > MAX_MAILBOX_BYTES || mailboxUploaded) return;
+      const btn = document.getElementById("mailboxBtn");
+      const statusEl = document.getElementById("senderStatus");
+      const progressEl = document.getElementById("senderProgress");
+
+      btn.disabled = true;
+      statusEl.textContent = "🔒 Cifrando archivo localmente antes de subir...";
+
+      try {
+        const metaBytes = new TextEncoder().encode(JSON.stringify({
+          name: selectedFile.name,
+          type: selectedFile.type || "application/octet-stream",
+          size: selectedFile.size
+        }));
+        const fileBytes = new Uint8Array(await selectedFile.arrayBuffer());
+
+        const combined = new Uint8Array(4 + metaBytes.length + fileBytes.length);
+        new DataView(combined.buffer).setUint32(0, metaBytes.length, false);
+        combined.set(metaBytes, 4);
+        combined.set(fileBytes, 4 + metaBytes.length);
+
+        const encryptedBlob = new Blob([await encryptBuffer(cryptoKey, combined.buffer)]);
+
+        await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", `${BACKEND_URL}/mailbox/${currentRoom}`);
+
+          xhr.upload.onprogress = e => {
+            if (e.lengthComputable) {
+              const pct = Math.round((e.loaded / e.total) * 100);
+              progressEl.style.width = pct + "%";
+              statusEl.textContent = `📦 Subiendo al Buzón Volátil cifrado: ${pct}%`;
+            }
+          };
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            else reject(new Error(`Error HTTP ${xhr.status}`));
+          };
+          xhr.onerror = () => reject(new Error("Error de red al subir."));
+          xhr.send(encryptedBlob);
+        });
+
+        mailboxUploaded = true;
+        statusEl.textContent = "✅ Guardado en el Buzón Volátil (se autodestruirá tras 1 descarga o en 20 min).";
+        document.getElementById("burnBtn").classList.remove("hidden");
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "mailbox-ready" }));
+        }
+      } catch (err) {
+        btn.disabled = false;
+        statusEl.textContent = `❌ Error al subir al buzón: ${err.message}`;
+      }
+    }
+
+    async function burnMailboxFile() {
+      try {
+        await fetch(`${BACKEND_URL}/mailbox/${currentRoom}`, { method: "DELETE" });
+        document.getElementById("burnBtn").classList.add("hidden");
+        document.getElementById("senderStatus").textContent = "🔥 Archivo destruido permanentemente del servidor.";
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // MODO RECEPTOR (RECEIVER)
+    // ==========================================
+    async function startReceiver(roomId, keyStr) {
+      document.getElementById("senderView").classList.add("hidden");
+      document.getElementById("receiverView").classList.remove("hidden");
+      document.getElementById("newTransferBtn").addEventListener("click", () => {
+        window.location.href = window.location.origin + window.location.pathname;
+      });
+
+      const statusEl = document.getElementById("receiverStatus");
+      const manualBtn = document.getElementById("manualMailboxBtn");
+
+      try {
+        cryptoKey = await importKeyString(keyStr);
+      } catch (e) {
+        statusEl.textContent = "❌ Enlace inválido o clave de descifrado incompleta.";
+        return;
+      }
+
+      manualBtn.addEventListener("click", () => downloadFromMailbox(roomId));
+
+      let receivedMeta = null;
+      let receivedChunks = [];
+      let receivedBytes = 0;
+      let p2pConnected = false;
+
+      ws = new WebSocket(`${WS_URL}/ws/${roomId}`);
+
+      ws.onmessage = async event => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === "joined" && msg.peers === 1) {
+          statusEl.textContent = "El emisor no está en línea. Verificando Buzón Volátil...";
+          setTimeout(() => {
+            if (!p2pConnected) downloadFromMailbox(roomId);
+          }, 1200);
+        } else if (msg.type === "mailbox-ready" && !p2pConnected) {
+          downloadFromMailbox(roomId);
+        } else if (msg.type === "offer") {
+          p2pConnected = true;
+          manualBtn.classList.add("hidden");
+          statusEl.textContent = "🔗 Conectando túnel directo P2P...";
+
+          pc = new RTCPeerConnection(ICE_SERVERS);
+          pc.onicecandidate = e => {
+            if (e.candidate && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "ice", candidate: e.candidate }));
+            }
+          };
+
+          pc.ondatachannel = e => {
+            const channel = e.channel;
+            channel.binaryType = "arraybuffer";
+            channel.onmessage = async ev => {
+              const decrypted = new Uint8Array(await decryptBuffer(cryptoKey, ev.data));
+              const packetType = decrypted[0];
+              const body = decrypted.slice(1);
+
+              if (packetType === 1) {
+                receivedMeta = JSON.parse(new TextDecoder().decode(body));
+                receivedChunks = [];
+                receivedBytes = 0;
+                document.getElementById("receiverFileName").textContent = receivedMeta.name;
+                document.getElementById("receiverFileSize").textContent = formatBytes(receivedMeta.size);
+              } else if (packetType === 2 && receivedMeta) {
+                receivedChunks.push(body);
+                receivedBytes += body.byteLength;
+                const pct = Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100));
+                document.getElementById("receiverProgress").style.width = pct + "%";
+                statusEl.textContent = `⚡ Recibiendo y descifrando P2P: ${pct}%`;
+              } else if (packetType === 3 && receivedMeta) {
+                const blob = new Blob(receivedChunks, { type: receivedMeta.type });
+                triggerDownload(blob, receivedMeta.name);
+                statusEl.textContent = "✅ ¡Archivo descifrado y guardado en tu dispositivo!";
+                document.getElementById("newTransferBtn").classList.remove("hidden");
+              }
+            };
+          };
+
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          ws.send(JSON.stringify({ type: "answer", sdp: answer }));
+        } else if (msg.type === "ice" && pc && msg.candidate) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (e) {}
+        }
+      };
+    }
+
+    async function downloadFromMailbox(roomId) {
+      const statusEl = document.getElementById("receiverStatus");
+      const progressEl = document.getElementById("receiverProgress");
+      const manualBtn = document.getElementById("manualMailboxBtn");
+
+      manualBtn.classList.add("hidden");
+      statusEl.textContent = "📦 Buscando paquete cifrado en el Buzón Volátil...";
+
+      try {
+        const response = await fetch(`${BACKEND_URL}/mailbox/${roomId}`);
+        if (response.status === 404) {
+          statusEl.textContent = "⏳ Esperando a que el emisor abra el enlace o suba el archivo...";
+          return;
+        }
+        if (!response.ok) throw new Error(`Error del servidor (${response.status})`);
+
+        const total = Number(response.headers.get("content-length")) || 0;
+        const reader = response.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.byteLength;
+          if (total > 0) {
+            const pct = Math.round((loaded / total) * 100);
+            progressEl.style.width = pct + "%";
+            statusEl.textContent = `📥 Descargando paquete cifrado: ${pct}%`;
+          }
+        }
+
+        statusEl.textContent = "🔓 Descifrando archivo en tu navegador...";
+        const encryptedFull = await new Blob(chunks).arrayBuffer();
+        const decryptedFull = new Uint8Array(await decryptBuffer(cryptoKey, encryptedFull));
+
+        const metaLen = new DataView(decryptedFull.buffer).getUint32(0, false);
+        const meta = JSON.parse(new TextDecoder().decode(decryptedFull.slice(4, 4 + metaLen)));
+        const fileData = decryptedFull.slice(4 + metaLen);
+
+        document.getElementById("receiverFileName").textContent = meta.name;
+        document.getElementById("receiverFileSize").textContent = formatBytes(meta.size);
+
+        triggerDownload(new Blob([fileData], { type: meta.type }), meta.name);
+        statusEl.textContent = "✅ ¡Descarga completada y paquete autodestruido del servidor!";
+        document.getElementById("newTransferBtn").classList.remove("hidden");
+      } catch (err) {
+        statusEl.textContent = `❌ No se pudo descargar: ${err.message}`;
+        manualBtn.classList.remove("hidden");
+      }
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+  </script>
+</body>
+</html>
