@@ -241,7 +241,7 @@
         <p id="senderStatus" class="status-text">Esperando conexión directa P2P del receptor...</p>
 
         <button id="mailboxBtn" class="btn-secondary">
-          📦 Subir al Buzón Volátil (si el receptor no está en línea • máx. 300 MB)
+          📦 Subir al Buzón Volátil (si el receptor no está en línea • máx. 50 MB)
         </button>
         <button id="burnBtn" class="btn-danger hidden">
           🔥 Destruir archivo del servidor ahora
@@ -279,9 +279,9 @@
   </div>
 
   <script>
-    const BACKEND_URL = "https://clouddrop-relay.onrender.com";
+    const BACKEND_URL = "https://zero.clouddrop.workers.dev";
     const WS_URL = BACKEND_URL.replace(/^http/, "ws");
-    const MAX_MAILBOX_BYTES = 300 * 1024 * 1024;
+    const MAX_MAILBOX_BYTES = 50 * 1024 * 1024;
     const CHUNK_SIZE = 64 * 1024; // 64 KB por paquete WebRTC
 
     const ICE_SERVERS = {
@@ -354,12 +354,12 @@
       return crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
     }
 
-    // --- DESPERTAR Y MONITOREAR SERVIDOR RENDER ---
+    // --- CONECTAR SERVIDOR EDGE ---
     async function wakeServer() {
       const dot = document.getElementById("serverDot");
       const label = document.getElementById("serverStatus");
       let attempts = 0;
-      while (attempts < 15) {
+      while (attempts < 10) {
         try {
           const res = await fetch(`${BACKEND_URL}/`, { cache: "no-store" });
           if (res.ok) {
@@ -369,8 +369,8 @@
           }
         } catch (e) {}
         attempts++;
-        label.textContent = `Despertando servidor... (${attempts * 4}s)`;
-        await new Promise(r => setTimeout(r, 4000));
+        label.textContent = `Conectando servidor... (${attempts * 2}s)`;
+        await new Promise(r => setTimeout(r, 2000));
       }
       dot.className = "dot error";
       label.textContent = "Servidor sin respuesta";
@@ -453,7 +453,7 @@
       const mailboxBtn = document.getElementById("mailboxBtn");
       if (file.size > MAX_MAILBOX_BYTES) {
         mailboxBtn.disabled = true;
-        mailboxBtn.textContent = "⚠️ Archivo > 300 MB: mantén esta pestaña abierta para envío P2P directo";
+        mailboxBtn.textContent = "⚠️ Archivo > 50 MB: mantén esta pestaña abierta para envío P2P directo";
       }
 
       connectSenderSignaling();
