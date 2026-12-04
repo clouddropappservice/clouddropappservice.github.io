@@ -280,9 +280,8 @@
 
   <script>
     const BACKEND_URL = "https://zero.clouddrop.workers.dev";
-    const WS_URL = BACKEND_URL.replace(/^http/, "ws");
     const MAX_MAILBOX_BYTES = 50 * 1024 * 1024;
-    const CHUNK_SIZE = 64 * 1024; // 64 KB por paquete WebRTC
+    const CHUNK_SIZE = 64 * 1024;
 
     const ICE_SERVERS = {
       iceServers: [
@@ -291,7 +290,6 @@
       ]
     };
 
-    // --- UTILIDADES ---
     function formatBytes(bytes) {
       if (bytes === 0) return "0 B";
       const k = 1024;
@@ -323,7 +321,6 @@
       return bytes.buffer;
     }
 
-    // --- CRIPTOGRAFÍA AES-256-GCM EN EL NAVEGADOR ---
     async function generateCryptoKey() {
       return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
     }
@@ -354,7 +351,18 @@
       return crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
     }
 
-    // --- CONECTAR SERVIDOR EDGE ---
+    async function sendSignal(roomId, senderId, type, payloadObj = {}) {
+      await fetch(`${BACKEND_URL}/signal/${roomId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender: senderId,
+          type,
+          payload: JSON.stringify(payloadObj)
+        })
+      });
+    }
+
     async function wakeServer() {
       const dot = document.getElementById("serverDot");
       const label = document.getElementById("serverStatus");
@@ -377,20 +385,20 @@
       return false;
     }
 
-    // --- VARIABLES DE ESTADO ---
     let currentRoom = null;
+    let peerId = generateRoomId(10);
     let cryptoKey = null;
     let selectedFile = null;
-    let ws = null;
     let pc = null;
     let dc = null;
     let mailboxUploaded = false;
+    let pollTimer = null;
+    let lastSignalId = 0;
 
     const urlParams = new URLSearchParams(window.location.search);
     const incomingRoom = urlParams.get("r");
     const incomingKey = window.location.hash.slice(1);
 
-    // --- INICIALIZACIÓN ---
     (async function init() {
       await wakeServer();
       if (incomingRoom && incomingKey) {
@@ -400,9 +408,6 @@
       }
     })();
 
-    // ==========================================
-    // MODO EMISOR (SENDER)
-    // ==========================================
     function setupSenderUI() {
       const dropzone = document.getElementById("dropzone");
       const fileInput = document.getElementById("fileInput");
@@ -438,6 +443,7 @@
     async function handleFileChosen(file) {
       selectedFile = file;
       currentRoom = generateRoomId(16);
+      lastSignalId = 0;
       cryptoKey = await generateCryptoKey();
       const keyStr = await exportKeyString(cryptoKey);
 
@@ -453,29 +459,39 @@
       const mailboxBtn = document.getElementById("mailboxBtn");
       if (file.size > MAX_MAILBOX_BYTES) {
         mailboxBtn.disabled = true;
-        mailboxBtn.textContent = "⚠️ Archivo > 50 MB: mantén esta pestaña abierta para envío P2P directo";
+        mailboxBtn.textContent = "⚠️ Archivo mayor a 50 MB: mantén esta pestaña abierta para envío P2P";
       }
 
-      connectSenderSignaling();
+      startSenderPolling();
     }
 
-    function connectSenderSignaling() {
-      ws = new WebSocket(`${WS_URL}/ws/${currentRoom}`);
+    function startSenderPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(
+            `${BACKEND_URL}/signal/${currentRoom}?after=${lastSignalId}&exclude=${peerId}`,
+            { cache: "no-store" }
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          for (const msg of data.messages || []) {
+            lastSignalId = Math.max(lastSignalId, msg.id);
+            const payload = JSON.parse(msg.payload || "{}");
 
-      ws.onmessage = async event => {
-        const msg = JSON.parse(event.data);
-
-        if (msg.type === "peer-joined" || (msg.type === "joined" && msg.peers > 1)) {
-          document.getElementById("senderStatus").textContent = "Receptor conectado. Negociando túnel directo P2P...";
-          await startSenderWebRTC();
-        } else if (msg.type === "answer" && pc) {
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-        } else if (msg.type === "ice" && pc && msg.candidate) {
-          try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (e) {}
-        } else if (msg.type === "peer-left") {
-          document.getElementById("senderStatus").textContent = "El receptor se desconectó.";
-        }
-      };
+            if (msg.type === "join") {
+              document.getElementById("senderStatus").textContent = "Receptor conectado. Negociando túnel directo P2P...";
+              await startSenderWebRTC();
+            } else if (msg.type === "answer" && pc) {
+              await pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp: payload.sdp }));
+            } else if (msg.type === "ice" && pc && payload.candidate) {
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(payload));
+              } catch (e) {}
+            }
+          }
+        } catch (e) {}
+      }, 600);
     }
 
     async function startSenderWebRTC() {
@@ -483,20 +499,23 @@
       pc = new RTCPeerConnection(ICE_SERVERS);
 
       pc.onicecandidate = event => {
-        if (event.candidate && ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: "ice", candidate: event.candidate }));
+        if (event.candidate) {
+          sendSignal(currentRoom, peerId, "ice", {
+            candidate: event.candidate.candidate,
+            sdpMid: event.candidate.sdpMid,
+            sdpMLineIndex: event.candidate.sdpMLineIndex
+          }).catch(() => {});
         }
       };
 
       dc = pc.createDataChannel("clouddrop", { ordered: true });
       dc.binaryType = "arraybuffer";
       dc.bufferedAmountLowThreshold = 512 * 1024;
-
       dc.onopen = () => streamFileOverDataChannel();
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      ws.send(JSON.stringify({ type: "offer", sdp: offer }));
+      await sendSignal(currentRoom, peerId, "offer", { sdp: offer.sdp });
     }
 
     async function sendEncryptedPacket(typeByte, payloadBuffer) {
@@ -517,11 +536,11 @@
     }
 
     async function streamFileOverDataChannel() {
+      if (pollTimer) clearInterval(pollTimer);
       const statusEl = document.getElementById("senderStatus");
       const progressEl = document.getElementById("senderProgress");
       statusEl.textContent = "⚡ Enviando archivo cifrado directo P2P...";
 
-      // 1. Enviar metadatos cifrados (Tipo 1)
       const meta = JSON.stringify({
         name: selectedFile.name,
         type: selectedFile.type || "application/octet-stream",
@@ -529,7 +548,6 @@
       });
       await sendEncryptedPacket(1, new TextEncoder().encode(meta).buffer);
 
-      // 2. Enviar fragmentos cifrados (Tipo 2)
       let offset = 0;
       while (offset < selectedFile.size) {
         const slice = selectedFile.slice(offset, offset + CHUNK_SIZE);
@@ -542,7 +560,6 @@
         statusEl.textContent = `⚡ Enviando P2P: ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
       }
 
-      // 3. Enviar fin de transmisión (Tipo 3)
       await sendEncryptedPacket(3, new ArrayBuffer(0));
       statusEl.textContent = "✅ ¡Transferencia P2P completada con éxito!";
     }
@@ -594,10 +611,7 @@
         mailboxUploaded = true;
         statusEl.textContent = "✅ Guardado en el Buzón Volátil (se autodestruirá tras 1 descarga o en 20 min).";
         document.getElementById("burnBtn").classList.remove("hidden");
-
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: "mailbox-ready" }));
-        }
+        await sendSignal(currentRoom, peerId, "mailbox-ready", {});
       } catch (err) {
         btn.disabled = false;
         statusEl.textContent = `❌ Error al subir al buzón: ${err.message}`;
@@ -612,9 +626,6 @@
       } catch (e) {}
     }
 
-    // ==========================================
-    // MODO RECEPTOR (RECEIVER)
-    // ==========================================
     async function startReceiver(roomId, keyStr) {
       document.getElementById("senderView").classList.add("hidden");
       document.getElementById("receiverView").classList.remove("hidden");
@@ -638,68 +649,96 @@
       let receivedChunks = [];
       let receivedBytes = 0;
       let p2pConnected = false;
+      let pendingIce = [];
+      lastSignalId = 0;
 
-      ws = new WebSocket(`${WS_URL}/ws/${roomId}`);
+      statusEl.textContent = "Conectando con el emisor...";
+      await sendSignal(roomId, peerId, "join", {});
 
-      ws.onmessage = async event => {
-        const msg = JSON.parse(event.data);
+      setTimeout(() => {
+        if (!p2pConnected) downloadFromMailbox(roomId);
+      }, 1500);
 
-        if (msg.type === "joined" && msg.peers === 1) {
-          statusEl.textContent = "El emisor no está en línea. Verificando Buzón Volátil...";
-          setTimeout(() => {
-            if (!p2pConnected) downloadFromMailbox(roomId);
-          }, 1200);
-        } else if (msg.type === "mailbox-ready" && !p2pConnected) {
-          downloadFromMailbox(roomId);
-        } else if (msg.type === "offer") {
-          p2pConnected = true;
-          manualBtn.classList.add("hidden");
-          statusEl.textContent = "🔗 Conectando túnel directo P2P...";
+      pollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(
+            `${BACKEND_URL}/signal/${roomId}?after=${lastSignalId}&exclude=${peerId}`,
+            { cache: "no-store" }
+          );
+          if (!res.ok) return;
+          const data = await res.json();
 
-          pc = new RTCPeerConnection(ICE_SERVERS);
-          pc.onicecandidate = e => {
-            if (e.candidate && ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: "ice", candidate: e.candidate }));
-            }
-          };
+          for (const msg of data.messages || []) {
+            lastSignalId = Math.max(lastSignalId, msg.id);
+            const payload = JSON.parse(msg.payload || "{}");
 
-          pc.ondatachannel = e => {
-            const channel = e.channel;
-            channel.binaryType = "arraybuffer";
-            channel.onmessage = async ev => {
-              const decrypted = new Uint8Array(await decryptBuffer(cryptoKey, ev.data));
-              const packetType = decrypted[0];
-              const body = decrypted.slice(1);
+            if (msg.type === "mailbox-ready" && !p2pConnected) {
+              downloadFromMailbox(roomId);
+            } else if (msg.type === "offer") {
+              p2pConnected = true;
+              manualBtn.classList.add("hidden");
+              statusEl.textContent = "🔗 Conectando túnel directo P2P...";
 
-              if (packetType === 1) {
-                receivedMeta = JSON.parse(new TextDecoder().decode(body));
-                receivedChunks = [];
-                receivedBytes = 0;
-                document.getElementById("receiverFileName").textContent = receivedMeta.name;
-                document.getElementById("receiverFileSize").textContent = formatBytes(receivedMeta.size);
-              } else if (packetType === 2 && receivedMeta) {
-                receivedChunks.push(body);
-                receivedBytes += body.byteLength;
-                const pct = Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100));
-                document.getElementById("receiverProgress").style.width = pct + "%";
-                statusEl.textContent = `⚡ Recibiendo y descifrando P2P: ${pct}%`;
-              } else if (packetType === 3 && receivedMeta) {
-                const blob = new Blob(receivedChunks, { type: receivedMeta.type });
-                triggerDownload(blob, receivedMeta.name);
-                statusEl.textContent = "✅ ¡Archivo descifrado y guardado en tu dispositivo!";
-                document.getElementById("newTransferBtn").classList.remove("hidden");
+              pc = new RTCPeerConnection(ICE_SERVERS);
+              pc.onicecandidate = e => {
+                if (e.candidate) {
+                  sendSignal(roomId, peerId, "ice", {
+                    candidate: e.candidate.candidate,
+                    sdpMid: e.candidate.sdpMid,
+                    sdpMLineIndex: e.candidate.sdpMLineIndex
+                  }).catch(() => {});
+                }
+              };
+
+              pc.ondatachannel = e => {
+                if (pollTimer) clearInterval(pollTimer);
+                const channel = e.channel;
+                channel.binaryType = "arraybuffer";
+                channel.onmessage = async ev => {
+                  const decrypted = new Uint8Array(await decryptBuffer(cryptoKey, ev.data));
+                  const packetType = decrypted[0];
+                  const body = decrypted.slice(1);
+
+                  if (packetType === 1) {
+                    receivedMeta = JSON.parse(new TextDecoder().decode(body));
+                    receivedChunks = [];
+                    receivedBytes = 0;
+                    document.getElementById("receiverFileName").textContent = receivedMeta.name;
+                    document.getElementById("receiverFileSize").textContent = formatBytes(receivedMeta.size);
+                  } else if (packetType === 2 && receivedMeta) {
+                    receivedChunks.push(body);
+                    receivedBytes += body.byteLength;
+                    const pct = Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100));
+                    document.getElementById("receiverProgress").style.width = pct + "%";
+                    statusEl.textContent = `⚡ Recibiendo y descifrando P2P: ${pct}%`;
+                  } else if (packetType === 3 && receivedMeta) {
+                    const blob = new Blob(receivedChunks, { type: receivedMeta.type });
+                    triggerDownload(blob, receivedMeta.name);
+                    statusEl.textContent = "✅ ¡Archivo descifrado y guardado en tu dispositivo!";
+                    document.getElementById("newTransferBtn").classList.remove("hidden");
+                  }
+                };
+              };
+
+              await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: payload.sdp }));
+              for (const cand of pendingIce) {
+                try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
               }
-            };
-          };
+              pendingIce = [];
 
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          ws.send(JSON.stringify({ type: "answer", sdp: answer }));
-        } else if (msg.type === "ice" && pc && msg.candidate) {
-          try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (e) {}
-        }
-      };
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              await sendSignal(roomId, peerId, "answer", { sdp: answer.sdp });
+            } else if (msg.type === "ice" && payload.candidate) {
+              if (pc && pc.remoteDescription) {
+                try { await pc.addIceCandidate(new RTCIceCandidate(payload)); } catch (e) {}
+              } else {
+                pendingIce.push(payload);
+              }
+            }
+          }
+        } catch (e) {}
+      }, 600);
     }
 
     async function downloadFromMailbox(roomId) {
