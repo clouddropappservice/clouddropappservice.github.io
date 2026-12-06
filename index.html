@@ -3,201 +3,271 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CloudDrop — Transferencia P2P Cifrada sin Límites</title>
+  <title>CloudDrop — Transferencia directa de archivos</title>
   <style>
     :root {
-      --bg: #0b0f19;
-      --card: #131a2a;
-      --border: #1f2a44;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --accent: #10b981;
+      --bg: #080b12;
+      --surface: #0f1522;
+      --surface-elevated: #141c2e;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-hover: rgba(56, 189, 248, 0.45);
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #0ea5e9;
+      --success: #10b981;
       --danger: #ef4444;
-      --warning: #f59e0b;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
+      --text: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top, #131d36 0%, var(--bg) 65%);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(37, 99, 235, 0.14), transparent);
       color: var(--text);
       min-height: 100vh;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 1.5rem;
+      -webkit-font-smoothing: antialiased;
     }
+
     .container {
       width: 100%;
-      max-width: 540px;
-      background: var(--card);
+      max-width: 480px;
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
+      border-radius: 16px;
       padding: 2rem;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
     }
+
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.75rem;
     }
+
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.65rem;
-      font-size: 1.35rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
+      gap: 0.75rem;
     }
-    .brand-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6, #6366f1);
-      display: grid;
-      place-items: center;
-      font-size: 1.15rem;
+
+    .brand-name {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--text);
     }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      font-size: 0.78rem;
-      padding: 0.35rem 0.75rem;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid var(--border);
-      color: var(--muted);
+
+    .brand-tag {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 500;
     }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--warning);
-      animation: pulse 1.5s infinite;
-    }
-    .dot.online { background: var(--accent); animation: none; }
-    .dot.error { background: var(--danger); animation: none; }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
+
     .dropzone {
-      border: 2px dashed #2d3d63;
-      border-radius: 16px;
-      padding: 2.5rem 1.5rem;
+      border: 1px dashed rgba(148, 163, 184, 0.28);
+      border-radius: 12px;
+      padding: 2.75rem 1.5rem;
       text-align: center;
       cursor: pointer;
-      transition: all 0.2s ease;
-      background: rgba(11, 15, 25, 0.45);
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+      background: rgba(8, 11, 18, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--primary);
-      background: rgba(59, 130, 246, 0.08);
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--border-hover);
+      background: rgba(37, 99, 235, 0.06);
     }
-    .dropzone-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
-    .dropzone h2 { font-size: 1.08rem; margin-bottom: 0.35rem; }
-    .dropzone p { font-size: 0.85rem; color: var(--muted); }
-    .hidden { display: none !important; }
-    .panel {
-      background: rgba(11, 15, 25, 0.65);
+
+    .upload-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 1.25rem;
-      margin-top: 1.25rem;
+      display: grid;
+      place-items: center;
+      margin-bottom: 1.15rem;
     }
+
+    .dropzone h1 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+      letter-spacing: -0.01em;
+    }
+
+    .dropzone p {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      max-width: 310px;
+      margin-bottom: 1.35rem;
+    }
+
+    .btn-select {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 0.6rem 1.25rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .dropzone:hover .btn-select {
+      background: var(--primary-hover);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .panel {
+      background: rgba(8, 11, 18, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
     .file-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 1rem;
+      padding-bottom: 1rem;
       margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
     }
+
     .file-name {
       font-weight: 600;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
+      color: var(--text);
       word-break: break-all;
     }
+
     .file-size {
-      font-size: 0.8rem;
-      color: var(--muted);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      background: var(--surface-elevated);
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
       white-space: nowrap;
     }
+
+    .field-label {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.45rem;
+    }
+
     .link-box {
       display: flex;
       gap: 0.5rem;
-      margin: 0.75rem 0;
+      margin-bottom: 1rem;
     }
+
     input[type="text"] {
       flex: 1;
-      background: #090d16;
+      background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 0.65rem 0.85rem;
-      border-radius: 10px;
-      font-size: 0.82rem;
+      padding: 0.6rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       outline: none;
     }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
     button {
       background: var(--primary);
-      color: #fff;
+      color: #ffffff;
       border: none;
-      padding: 0.65rem 1rem;
-      border-radius: 10px;
-      font-weight: 600;
-      font-size: 0.85rem;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 0.82rem;
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
     }
-    button:hover:not(:disabled) { background: var(--primary-hover); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .btn-secondary {
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
       width: 100%;
-      margin-top: 0.6rem;
+      margin-top: 0.55rem;
     }
-    .btn-secondary:hover:not(:disabled) { background: #273549; }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #1c263b;
+    }
+
     .btn-danger {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
       color: #fca5a5;
       width: 100%;
-      margin-top: 0.6rem;
+      margin-top: 0.55rem;
     }
-    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.25); }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.18);
+    }
+
     .progress-wrap {
       width: 100%;
-      height: 8px;
-      background: #090d16;
+      height: 6px;
+      background: var(--bg);
       border-radius: 999px;
       overflow: hidden;
-      margin: 0.85rem 0 0.45rem;
+      margin: 0.65rem 0 0.55rem;
     }
+
     .progress-bar {
       height: 100%;
       width: 0%;
       background: linear-gradient(90deg, var(--primary), var(--accent));
       transition: width 0.15s linear;
     }
+
     .status-text {
-      font-size: 0.82rem;
-      color: var(--muted);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
       line-height: 1.45;
-    }
-    .badge-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 1.5rem;
-      padding-top: 1.1rem;
-      border-top: 1px solid var(--border);
-      font-size: 0.75rem;
-      color: var(--muted);
-      justify-content: space-between;
     }
   </style>
 </head>
@@ -205,21 +275,31 @@
   <div class="container">
     <header>
       <div class="brand">
-        <div class="brand-icon">☁️</div>
-        <span>CloudDrop</span>
+        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="#0B1324" stroke="#1E293B" stroke-width="1.2"/>
+          <path d="M11.5 23.5H24.2C26.57 23.5 28.5 21.62 28.5 19.3C28.5 17.13 26.82 15.35 24.68 15.13C24.04 11.92 21.18 9.5 17.75 9.5C14.12 9.5 11.12 12.22 10.72 15.72C8.88 16.25 7.5 17.92 7.5 19.9C7.5 22.02 9.28 23.5 11.5 23.5Z" stroke="#38BDF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18 20.5V14.5M18 14.5L15.5 17M18 14.5L20.5 17" stroke="#F8FAFC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <div class="brand-name">CloudDrop</div>
+        </div>
       </div>
-      <div class="status-pill">
-        <span id="serverDot" class="dot"></span>
-        <span id="serverStatus">Conectando servidor...</span>
-      </div>
+      <span class="brand-tag">Envío directo</span>
     </header>
 
     <!-- VISTA EMISOR -->
     <div id="senderView">
       <div id="dropzone" class="dropzone">
-        <div class="dropzone-icon">📤</div>
-        <h2>Arrastra un archivo aquí o haz clic para elegir</h2>
-        <p>Envío directo P2P sin límite de tamaño • Cifrado AES-256-GCM en tu navegador</p>
+        <div class="upload-badge">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <h1>Selecciona o arrastra un archivo</h1>
+        <p>Comparte archivos en su calidad original y sin límites de tamaño mediante un enlace privado.</p>
+        <span class="btn-select">Elegir archivo</span>
         <input type="file" id="fileInput" class="hidden" />
       </div>
 
@@ -229,7 +309,7 @@
           <span id="senderFileSize" class="file-size">0 MB</span>
         </div>
 
-        <p class="status-text">Comparte este enlace seguro (la clave nunca sale de tu dispositivo):</p>
+        <p class="field-label">Enlace de descarga privado</p>
         <div class="link-box">
           <input type="text" id="shareLink" readonly />
           <button id="copyBtn">Copiar</button>
@@ -238,13 +318,13 @@
         <div class="progress-wrap">
           <div id="senderProgress" class="progress-bar"></div>
         </div>
-        <p id="senderStatus" class="status-text">Esperando conexión directa P2P del receptor...</p>
+        <p id="senderStatus" class="status-text">Esperando a que el destinatario abra el enlace...</p>
 
         <button id="mailboxBtn" class="btn-secondary">
-          📦 Subir al Buzón Volátil (si el receptor no está en línea • máx. 50 MB)
+          Guardar copia temporal en la nube (máx. 50 MB)
         </button>
         <button id="burnBtn" class="btn-danger hidden">
-          🔥 Destruir archivo del servidor ahora
+          Eliminar archivo del servidor ahora
         </button>
         <button id="resetSenderBtn" class="btn-secondary">Enviar otro archivo</button>
       </div>
@@ -254,27 +334,22 @@
     <div id="receiverView" class="hidden">
       <div class="panel">
         <div class="file-meta">
-          <span id="receiverFileName" class="file-name">Preparando recepción cifrada...</span>
+          <span id="receiverFileName" class="file-name">Preparando descarga...</span>
           <span id="receiverFileSize" class="file-size"></span>
         </div>
 
         <div class="progress-wrap">
           <div id="receiverProgress" class="progress-bar"></div>
         </div>
-        <p id="receiverStatus" class="status-text">Conectando con la sala segura...</p>
+        <p id="receiverStatus" class="status-text">Conectando con el remitente...</p>
 
         <button id="manualMailboxBtn" class="btn-secondary hidden">
-          📥 Descargar desde el Buzón Volátil
+          Reintentar descarga
         </button>
         <button id="newTransferBtn" class="btn-secondary hidden">
           Enviar un archivo nuevo
         </button>
       </div>
-    </div>
-
-    <div class="badge-row">
-      <span>🔒 Cifrado Zero-Knowledge (AES-GCM)</span>
-      <span>⚡ WebRTC P2P + Buzón Autodestructivo</span>
     </div>
   </div>
 
@@ -364,24 +439,15 @@
     }
 
     async function wakeServer() {
-      const dot = document.getElementById("serverDot");
-      const label = document.getElementById("serverStatus");
       let attempts = 0;
-      while (attempts < 10) {
+      while (attempts < 8) {
         try {
           const res = await fetch(`${BACKEND_URL}/`, { cache: "no-store" });
-          if (res.ok) {
-            dot.className = "dot online";
-            label.textContent = "Servidor en línea";
-            return true;
-          }
+          if (res.ok) return true;
         } catch (e) {}
         attempts++;
-        label.textContent = `Conectando servidor... (${attempts * 2}s)`;
-        await new Promise(r => setTimeout(r, 2000));
+        await new Promise(r => setTimeout(r, 1500));
       }
-      dot.className = "dot error";
-      label.textContent = "Servidor sin respuesta";
       return false;
     }
 
@@ -400,7 +466,7 @@
     const incomingKey = window.location.hash.slice(1);
 
     (async function init() {
-      await wakeServer();
+      wakeServer();
       if (incomingRoom && incomingKey) {
         startReceiver(incomingRoom, incomingKey);
       } else {
@@ -431,7 +497,7 @@
         const linkInput = document.getElementById("shareLink");
         await navigator.clipboard.writeText(linkInput.value);
         const btn = document.getElementById("copyBtn");
-        btn.textContent = "¡Copiado!";
+        btn.textContent = "Copiado";
         setTimeout(() => (btn.textContent = "Copiar"), 2000);
       });
 
@@ -459,7 +525,7 @@
       const mailboxBtn = document.getElementById("mailboxBtn");
       if (file.size > MAX_MAILBOX_BYTES) {
         mailboxBtn.disabled = true;
-        mailboxBtn.textContent = "⚠️ Archivo mayor a 50 MB: mantén esta pestaña abierta para envío P2P";
+        mailboxBtn.textContent = "Archivo mayor a 50 MB: mantén esta ventana abierta durante el envío";
       }
 
       startSenderPolling();
@@ -480,7 +546,7 @@
             const payload = JSON.parse(msg.payload || "{}");
 
             if (msg.type === "join") {
-              document.getElementById("senderStatus").textContent = "Receptor conectado. Negociando túnel directo P2P...";
+              document.getElementById("senderStatus").textContent = "Destinatario conectado. Iniciando transferencia...";
               await startSenderWebRTC();
             } else if (msg.type === "answer" && pc) {
               await pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp: payload.sdp }));
@@ -539,7 +605,7 @@
       if (pollTimer) clearInterval(pollTimer);
       const statusEl = document.getElementById("senderStatus");
       const progressEl = document.getElementById("senderProgress");
-      statusEl.textContent = "⚡ Enviando archivo cifrado directo P2P...";
+      statusEl.textContent = "Transfiriendo archivo...";
 
       const meta = JSON.stringify({
         name: selectedFile.name,
@@ -557,11 +623,11 @@
 
         const pct = Math.min(100, Math.round((offset / selectedFile.size) * 100));
         progressEl.style.width = pct + "%";
-        statusEl.textContent = `⚡ Enviando P2P: ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
+        statusEl.textContent = `Transfiriendo: ${pct}% (${formatBytes(offset)} de ${formatBytes(selectedFile.size)})`;
       }
 
       await sendEncryptedPacket(3, new ArrayBuffer(0));
-      statusEl.textContent = "✅ ¡Transferencia P2P completada con éxito!";
+      statusEl.textContent = "Transferencia completada correctamente.";
     }
 
     async function uploadToMailbox() {
@@ -571,7 +637,7 @@
       const progressEl = document.getElementById("senderProgress");
 
       btn.disabled = true;
-      statusEl.textContent = "🔒 Cifrando archivo localmente antes de subir...";
+      statusEl.textContent = "Preparando archivo...";
 
       try {
         const metaBytes = new TextEncoder().encode(JSON.stringify({
@@ -596,7 +662,7 @@
             if (e.lengthComputable) {
               const pct = Math.round((e.loaded / e.total) * 100);
               progressEl.style.width = pct + "%";
-              statusEl.textContent = `📦 Subiendo al Buzón Volátil cifrado: ${pct}%`;
+              statusEl.textContent = `Subiendo copia temporal: ${pct}%`;
             }
           };
 
@@ -609,12 +675,12 @@
         });
 
         mailboxUploaded = true;
-        statusEl.textContent = "✅ Guardado en el Buzón Volátil (se autodestruirá tras 1 descarga o en 20 min).";
+        statusEl.textContent = "Copia disponible. Se eliminará automáticamente tras descargarse o en 20 minutos.";
         document.getElementById("burnBtn").classList.remove("hidden");
         await sendSignal(currentRoom, peerId, "mailbox-ready", {});
       } catch (err) {
         btn.disabled = false;
-        statusEl.textContent = `❌ Error al subir al buzón: ${err.message}`;
+        statusEl.textContent = `No se pudo subir el archivo: ${err.message}`;
       }
     }
 
@@ -622,7 +688,7 @@
       try {
         await fetch(`${BACKEND_URL}/mailbox/${currentRoom}`, { method: "DELETE" });
         document.getElementById("burnBtn").classList.add("hidden");
-        document.getElementById("senderStatus").textContent = "🔥 Archivo destruido permanentemente del servidor.";
+        document.getElementById("senderStatus").textContent = "Archivo eliminado permanentemente.";
       } catch (e) {}
     }
 
@@ -639,7 +705,7 @@
       try {
         cryptoKey = await importKeyString(keyStr);
       } catch (e) {
-        statusEl.textContent = "❌ Enlace inválido o clave de descifrado incompleta.";
+        statusEl.textContent = "El enlace está incompleto o no es válido.";
         return;
       }
 
@@ -652,7 +718,7 @@
       let pendingIce = [];
       lastSignalId = 0;
 
-      statusEl.textContent = "Conectando con el emisor...";
+      statusEl.textContent = "Conectando con el remitente...";
       await sendSignal(roomId, peerId, "join", {});
 
       setTimeout(() => {
@@ -677,7 +743,7 @@
             } else if (msg.type === "offer") {
               p2pConnected = true;
               manualBtn.classList.add("hidden");
-              statusEl.textContent = "🔗 Conectando túnel directo P2P...";
+              statusEl.textContent = "Estableciendo conexión directa...";
 
               pc = new RTCPeerConnection(ICE_SERVERS);
               pc.onicecandidate = e => {
@@ -710,11 +776,11 @@
                     receivedBytes += body.byteLength;
                     const pct = Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100));
                     document.getElementById("receiverProgress").style.width = pct + "%";
-                    statusEl.textContent = `⚡ Recibiendo y descifrando P2P: ${pct}%`;
+                    statusEl.textContent = `Recibiendo archivo: ${pct}%`;
                   } else if (packetType === 3 && receivedMeta) {
                     const blob = new Blob(receivedChunks, { type: receivedMeta.type });
                     triggerDownload(blob, receivedMeta.name);
-                    statusEl.textContent = "✅ ¡Archivo descifrado y guardado en tu dispositivo!";
+                    statusEl.textContent = "Descarga completada.";
                     document.getElementById("newTransferBtn").classList.remove("hidden");
                   }
                 };
@@ -747,12 +813,12 @@
       const manualBtn = document.getElementById("manualMailboxBtn");
 
       manualBtn.classList.add("hidden");
-      statusEl.textContent = "📦 Buscando paquete cifrado en el Buzón Volátil...";
+      statusEl.textContent = "Buscando archivo disponible...";
 
       try {
         const response = await fetch(`${BACKEND_URL}/mailbox/${roomId}`);
         if (response.status === 404) {
-          statusEl.textContent = "⏳ Esperando a que el emisor abra el enlace o suba el archivo...";
+          statusEl.textContent = "Esperando a que el remitente inicie el envío...";
           return;
         }
         if (!response.ok) throw new Error(`Error del servidor (${response.status})`);
@@ -770,11 +836,11 @@
           if (total > 0) {
             const pct = Math.round((loaded / total) * 100);
             progressEl.style.width = pct + "%";
-            statusEl.textContent = `📥 Descargando paquete cifrado: ${pct}%`;
+            statusEl.textContent = `Descargando: ${pct}%`;
           }
         }
 
-        statusEl.textContent = "🔓 Descifrando archivo en tu navegador...";
+        statusEl.textContent = "Procesando archivo...";
         const encryptedFull = await new Blob(chunks).arrayBuffer();
         const decryptedFull = new Uint8Array(await decryptBuffer(cryptoKey, encryptedFull));
 
@@ -786,10 +852,10 @@
         document.getElementById("receiverFileSize").textContent = formatBytes(meta.size);
 
         triggerDownload(new Blob([fileData], { type: meta.type }), meta.name);
-        statusEl.textContent = "✅ ¡Descarga completada y paquete autodestruido del servidor!";
+        statusEl.textContent = "Descarga completada.";
         document.getElementById("newTransferBtn").classList.remove("hidden");
       } catch (err) {
-        statusEl.textContent = `❌ No se pudo descargar: ${err.message}`;
+        statusEl.textContent = `No se pudo completar la descarga: ${err.message}`;
         manualBtn.classList.remove("hidden");
       }
     }
