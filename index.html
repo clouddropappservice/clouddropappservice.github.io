@@ -14,9 +14,7 @@
       --cyan: #38bdf8;
       --indigo: #6366f1;
       --violet: #8b5cf6;
-      --emerald: #10b981;
       --danger: #ef4444;
-      --warning: #f59e0b;
       --text: #f8fafc;
       --text-secondary: #cbd5e1;
       --text-muted: #94a3b8;
@@ -161,10 +159,8 @@
     .card-topbar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
+      justify-content: flex-start;
       margin-bottom: 1.35rem;
-      flex-wrap: wrap;
     }
 
     .security-badge {
@@ -185,55 +181,6 @@
       display: grid;
       place-items: center;
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.4rem 0.9rem;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.32);
-      font-size: 0.8rem;
-      font-weight: 500;
-      color: #a7f3d0;
-    }
-
-    .status-pill.connecting {
-      background: rgba(245, 158, 11, 0.08);
-      border-color: rgba(245, 158, 11, 0.32);
-      color: #fde68a;
-    }
-
-    .status-pill.error {
-      background: rgba(239, 68, 68, 0.08);
-      border-color: rgba(239, 68, 68, 0.32);
-      color: #fecaca;
-    }
-
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--warning);
-      animation: pulse 1.4s infinite;
-    }
-
-    .dot.online {
-      background: var(--emerald);
-      box-shadow: 0 0 10px var(--emerald);
-      animation: none;
-    }
-
-    .dot.error {
-      background: var(--danger);
-      animation: none;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
     }
 
     /* Zona de arrastre central */
@@ -519,12 +466,7 @@
               <path d="M9 12.2L11.1 14.3L15.3 10.1" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <span>Seguro &nbsp;·&nbsp; Privado &nbsp;·&nbsp; Sin rastros</span>
-        </div>
-
-        <div id="statusPill" class="status-pill connecting">
-          <span id="serverDot" class="dot"></span>
-          <span id="serverStatus">Conectando...</span>
+          <span>Seguro &nbsp;·&nbsp; Privado</span>
         </div>
       </div>
 
@@ -715,29 +657,15 @@
     }
 
     async function wakeServer() {
-      const pill = document.getElementById("statusPill");
-      const dot = document.getElementById("serverDot");
-      const label = document.getElementById("serverStatus");
       let attempts = 0;
-
       while (attempts < 10) {
         try {
           const res = await fetch(`${BACKEND_URL}/`, { cache: "no-store" });
-          if (res.ok) {
-            pill.className = "status-pill";
-            dot.className = "dot online";
-            label.textContent = "Servidor en línea";
-            return true;
-          }
+          if (res.ok) return true;
         } catch (e) {}
         attempts++;
-        label.textContent = `Conectando... (${attempts * 2}s)`;
-        await new Promise(r => setTimeout(r, 2000));
+        await new Promise(r => setTimeout(r, 1500));
       }
-
-      pill.className = "status-pill error";
-      dot.className = "dot error";
-      label.textContent = "Sin conexión";
       return false;
     }
 
@@ -756,7 +684,7 @@
     const incomingKey = window.location.hash.slice(1);
 
     (async function init() {
-      await wakeServer();
+      wakeServer();
       if (incomingRoom && incomingKey) {
         startReceiver(incomingRoom, incomingKey);
       } else {
