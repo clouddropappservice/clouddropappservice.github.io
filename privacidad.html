@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidad y Uso Aceptable — CloudDrop</title>
+  <style>
+    :root {
+      --bg-deep: #040711;
+      --card-bg: rgba(11, 18, 36, 0.85);
+      --cyan: #38bdf8;
+      --primary: #3b82f6;
+      --indigo: #6366f1;
+      --text: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 10%, rgba(37, 99, 235, 0.22), transparent 45%),
+                  linear-gradient(180deg, #050917 0%, #03060f 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2.5rem 1.25rem;
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      border-radius: 20px;
+      padding: 2rem 2.2rem;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.7);
+    }
+    .top-link {
+      display: inline-block;
+      color: var(--cyan);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 1.25rem;
+    }
+    .top-link:hover { text-decoration: underline; }
+    h1 {
+      font-size: 1.85rem;
+      font-weight: 800;
+      margin-bottom: 0.4rem;
+      color: #ffffff;
+    }
+    .updated {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1.75rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    h2 {
+      font-size: 1.12rem;
+      color: var(--cyan);
+      margin-top: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+    p, li {
+      font-size: 0.95rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.75rem;
+    }
+    ul {
+      padding-left: 1.35rem;
+      margin-bottom: 0.85rem;
+    }
+    li { margin-bottom: 0.45rem; }
+    .alert-box {
+      margin-top: 1.5rem;
+      padding: 1rem 1.2rem;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fecaca;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <a class="top-link" href="./">← Volver a CloudDrop</a>
+    <h1>Política de Privacidad y Uso Aceptable</h1>
+    <p class="updated">Última actualización: Diciembre de 2026 · Plataforma Web y Aplicación Android CloudDrop</p>
+
+    <h2>1. Arquitectura de Conocimiento Cero (Zero-Knowledge)</h2>
+    <p>
+      CloudDrop opera bajo un modelo de cifrado local de extremo a extremo mediante el algoritmo <strong>AES-256-GCM</strong>.
+      Tanto el contenido de los archivos como sus metadatos (nombre original, tipo y tamaño) se cifran íntegramente en el
+      dispositivo del remitente antes de transmitirse. La clave de descifrado viaja exclusivamente en el fragmento local del
+      enlace (<code>#</code>) y nunca se envía, procesa ni almacena en los servidores de CloudDrop.
+    </p>
+
+    <h2>2. Recopilación Mínima y Autodestrucción de Datos</h2>
+    <p>
+      CloudDrop no exige registro de cuentas ni solicita nombres, números telefónicos o direcciones de correo para realizar
+      transferencias básicas. Cuando una transferencia utiliza el relevo temporal de red, los fragmentos cifrados se almacenan
+      únicamente en tránsito y se eliminan de forma automática e irreversible en el instante en que el destinatario los descarga,
+      o tras un máximo de 30 minutos en caso de transferencias interrumpidas.
+    </p>
+
+    <h2>3. Prohibición Estricta de Actividades Ilícitas, Fraudes y Delitos</h2>
+    <p>Queda terminantemente prohibido utilizar CloudDrop para almacenar, transmitir o distribuir:</p>
+    <ul>
+      <li>Software malicioso (<em>malware</em>, <em>ransomware</em>, troyanos, <em>spyware</em> o herramientas de intrusión).</li>
+      <li>Material vinculado a estafas, suplantación de identidad (<em>phishing</em>), fraudes financieros o engaños comerciales.</li>
+      <li>Material de abuso o explotación infantil, violencia extrema o cualquier contenido tipificado como delito por las leyes nacionales e internacionales.</li>
+      <li>Información confidencial obtenida ilícitamente o material protegido por derechos de autor sin la debida autorización de su titular.</li>
+    </ul>
+
+    <h2>4. Prevención de Abuso, Bloqueos y Cooperación Legal</h2>
+    <p>
+      Aunque CloudDrop no tiene capacidad técnica para acceder ni inspeccionar el contenido cifrado de los usuarios, se reserva
+      el derecho de aplicar medidas automatizadas contra spam, límites de tasa por dirección IP, validación anti-bots y la
+      eliminación y bloqueo inmediato de cualquier sala activa que sea reportada por fraude o abuso. Ante requerimientos válidos
+      emitidos por autoridades judiciales o policiales competentes, CloudDrop podrá colaborar entregando exclusivamente los
+      registros técnicos mínimos disponibles (direcciones IP de conexión, marcas de tiempo y actividad de red asociada a una sala),
+      sin que ello implique la entrega de claves o archivos descifrados al no poseerlos.
+    </p>
+
+    <h2>5. Responsabilidad sobre el Enlace Privado</h2>
+    <p>
+      El enlace generado contiene la llave única de acceso y descifrado del archivo. El usuario remitente es el único responsable
+      de custodiar dicho enlace y compartirlo únicamente con destinatarios legítimos y de confianza.
+    </p>
+
+    <h2>6. Sostenibilidad, Publicidad y Servicios Pro</h2>
+    <p>
+      Para financiar el mantenimiento, ancho de banda y crecimiento de la infraestructura, CloudDrop puede mostrar anuncios no
+      intrusivos en sus interfaces o ofrecer planes de suscripción y pases de mayor capacidad. En ningún caso se comercializan,
+      alquilan ni comparten datos personales o historiales de transferencia con terceros.
+    </p>
+
+    <div class="alert-box">
+      <strong>Reporte inmediato de fraude o abuso:</strong> Si recibiste un enlace de CloudDrop sospechoso o fraudulento,
+      utiliza el botón <em>"Reportar abuso o fraude"</em> dentro de la pantalla de descarga o escribe a
+      <strong>clouddrop.app.service@gmail.com</strong> indicando el enlace para bloquear la sala al instante.
+    </div>
+  </main>
+</body>
+</html>
