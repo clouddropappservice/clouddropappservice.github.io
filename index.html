@@ -41,7 +41,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Fondo abstracto con ondas luminosas azul y violeta */
     .bg-waves {
       position: fixed;
       inset: 0;
@@ -72,7 +71,6 @@
       align-items: center;
     }
 
-    /* Encabezado Hero con Logo y Marca */
     .hero-header {
       display: flex;
       align-items: center;
@@ -123,7 +121,6 @@
       color: var(--text-secondary);
     }
 
-    /* Tarjeta principal Glassmorphism con borde degradado */
     .glass-card {
       width: 100%;
       position: relative;
@@ -155,11 +152,10 @@
       pointer-events: none;
     }
 
-    /* Barra superior dentro de la tarjeta */
     .card-topbar {
       display: flex;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: space-between;
       margin-bottom: 1.35rem;
     }
 
@@ -183,7 +179,6 @@
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
     }
 
-    /* Zona de arrastre central */
     .dropzone {
       border: 1.5px dashed rgba(129, 140, 248, 0.38);
       border-radius: 16px;
@@ -227,7 +222,6 @@
       color: var(--text-muted);
     }
 
-    /* Panel activo de transferencia */
     .hidden {
       display: none !important;
     }
@@ -321,7 +315,7 @@
       border: 1px solid rgba(148, 163, 184, 0.2);
       color: var(--text-secondary);
       width: 100%;
-      margin-top: 0.6rem;
+      margin-top: 0.75rem;
     }
 
     .btn-secondary:hover:not(:disabled) {
@@ -329,16 +323,24 @@
       color: #ffffff;
     }
 
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.35);
+    .btn-abuse {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.32);
       color: #fca5a5;
       width: 100%;
-      margin-top: 0.6rem;
+      margin-top: 0.65rem;
+      font-size: 0.8rem;
+      padding: 0.55rem 1rem;
     }
 
-    .btn-danger:hover:not(:disabled) {
+    .btn-abuse:hover:not(:disabled) {
       background: rgba(239, 68, 68, 0.22);
+    }
+
+    .safety-note {
+      margin-top: 0.85rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
     }
 
     .progress-wrap {
@@ -363,7 +365,6 @@
       line-height: 1.45;
     }
 
-    /* Barra inferior de 3 características */
     .features-bar {
       margin-top: 1.35rem;
       padding-top: 1.15rem;
@@ -389,6 +390,23 @@
       border-right: 1px solid rgba(148, 163, 184, 0.16);
     }
 
+    .legal-footer {
+      margin-top: 1.25rem;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .legal-footer a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .legal-footer a:hover {
+      text-decoration: underline;
+    }
+
     @media (max-width: 640px) {
       .hero-header {
         flex-direction: column;
@@ -411,7 +429,6 @@
   </style>
 </head>
 <body>
-  <!-- Ondas luminosas de fondo -->
   <div class="bg-waves" aria-hidden="true">
     <svg viewBox="0 0 1440 900" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
       <defs>
@@ -433,7 +450,6 @@
   </div>
 
   <main class="wrapper">
-    <!-- Logotipo y título principal -->
     <header class="hero-header">
       <div class="app-icon" aria-hidden="true">
         <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -443,9 +459,7 @@
               <stop offset="100%" stop-color="#7C3AED"/>
             </linearGradient>
           </defs>
-          <!-- Nube blanca brillante -->
           <path d="M15.5 34H34.2C38.23 34 41.5 30.82 41.5 26.9C41.5 23.22 38.68 20.2 35.06 19.83C33.98 14.37 29.11 10.25 23.25 10.25C17.07 10.25 11.97 14.87 11.29 20.82C8.16 21.72 5.8 24.56 5.8 27.92C5.8 31.52 8.82 34 12.6 34H15.5Z" fill="#FFFFFF"/>
-          <!-- Avión de papel / flecha de envío -->
           <path d="M33.2 22.4L19.4 27.7L24.5 29.7L26.6 34.8L33.2 22.4Z" fill="url(#cloudPlane)"/>
           <path d="M24.5 29.7L33.2 22.4" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/>
         </svg>
@@ -456,7 +470,6 @@
       </div>
     </header>
 
-    <!-- Tarjeta principal -->
     <section class="glass-card">
       <div class="card-topbar">
         <div class="security-badge">
@@ -491,7 +504,7 @@
             </svg>
           </div>
           <h2>Arrastra un archivo aquí o haz clic para elegir</h2>
-          <p>Envío directo P2P sin límite de tamaño &nbsp;·&nbsp; Cifrado AES-256-GCM</p>
+          <p>Envío directo sin límite de tamaño &nbsp;·&nbsp; Cifrado AES-256-GCM</p>
           <input type="file" id="fileInput" class="hidden" />
         </div>
 
@@ -510,14 +523,8 @@
           <div class="progress-wrap">
             <div id="senderProgress" class="progress-bar"></div>
           </div>
-          <p id="senderStatus" class="status-text">Esperando conexión directa P2P del receptor...</p>
+          <p id="senderStatus" class="status-text">Esperando a que el receptor abra el enlace...</p>
 
-          <button id="mailboxBtn" class="btn-secondary">
-            Subir al Buzón Volátil (si el receptor no está en línea · máx. 50 MB)
-          </button>
-          <button id="burnBtn" class="btn-danger hidden">
-            Destruir archivo del servidor ahora
-          </button>
           <button id="resetSenderBtn" class="btn-secondary">Enviar otro archivo</button>
         </div>
       </div>
@@ -533,18 +540,18 @@
           <div class="progress-wrap">
             <div id="receiverProgress" class="progress-bar"></div>
           </div>
-          <p id="receiverStatus" class="status-text">Conectando con la sala segura...</p>
+          <p id="receiverStatus" class="status-text">Conectando con el remitente...</p>
+          <p class="safety-note">Acepta archivos únicamente de remitentes de confianza y verifica su extensión antes de abrirlos.</p>
 
-          <button id="manualMailboxBtn" class="btn-secondary hidden">
-            Descargar desde el Buzón Volátil
-          </button>
           <button id="newTransferBtn" class="btn-secondary hidden">
             Enviar un archivo nuevo
+          </button>
+          <button id="reportAbuseBtn" class="btn-abuse">
+            Reportar abuso o fraude (bloquea esta sala al instante)
           </button>
         </div>
       </div>
 
-      <!-- Tres pilares inferiores -->
       <div class="features-bar">
         <div class="feature-item">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="#38BDF8" aria-hidden="true">
@@ -569,12 +576,17 @@
         </div>
       </div>
     </section>
+
+    <footer class="legal-footer">
+      Al usar CloudDrop aceptas nuestra <a href="privacidad.html">Política de Privacidad y Uso Aceptable</a> · Prohibido su uso para malware, estafas o fines ilícitos.
+    </footer>
   </main>
 
   <script>
     const BACKEND_URL = "https://zero.clouddrop.workers.dev";
-    const MAX_MAILBOX_BYTES = 50 * 1024 * 1024;
-    const CHUNK_SIZE = 64 * 1024;
+    const P2P_CHUNK_SIZE = 64 * 1024;
+    const PIPE_CHUNK_SIZE = 512 * 1024;
+    const PIPE_PARALLEL_LANES = 4;
 
     const ICE_SERVERS = {
       iceServers: [
@@ -625,7 +637,17 @@
 
     async function importKeyString(str) {
       const raw = base64UrlToBuf(str);
-      return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+      return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+    }
+
+    async function deriveReadToken(roomId, key) {
+      const rawKey = new Uint8Array(await crypto.subtle.exportKey("raw", key));
+      const prefix = new TextEncoder().encode(`clouddrop-read:${roomId}:`);
+      const combined = new Uint8Array(prefix.length + rawKey.length);
+      combined.set(prefix, 0);
+      combined.set(rawKey, prefix.length);
+      const digest = await crypto.subtle.digest("SHA-256", combined);
+      return bufToBase64Url(digest);
     }
 
     async function encryptBuffer(key, plainBuffer) {
@@ -644,10 +666,17 @@
       return crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
     }
 
+    function buildAuthHeaders(extra = {}) {
+      const headers = { ...extra };
+      if (writeToken) headers["X-Write-Token"] = writeToken;
+      if (readToken) headers["X-Read-Token"] = readToken;
+      return headers;
+    }
+
     async function sendSignal(roomId, senderId, type, payloadObj = {}) {
       await fetch(`${BACKEND_URL}/signal/${roomId}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           sender: senderId,
           type,
@@ -656,35 +685,27 @@
       });
     }
 
-    async function wakeServer() {
-      let attempts = 0;
-      while (attempts < 10) {
-        try {
-          const res = await fetch(`${BACKEND_URL}/`, { cache: "no-store" });
-          if (res.ok) return true;
-        } catch (e) {}
-        attempts++;
-        await new Promise(r => setTimeout(r, 1500));
-      }
-      return false;
-    }
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
 
     let currentRoom = null;
     let peerId = generateRoomId(10);
+    let writeToken = null;
+    let readToken = null;
     let cryptoKey = null;
     let selectedFile = null;
     let pc = null;
     let dc = null;
-    let mailboxUploaded = false;
     let pollTimer = null;
     let lastSignalId = 0;
+    let engineChosen = false;
+    let abortedByUser = false;
 
     const urlParams = new URLSearchParams(window.location.search);
     const incomingRoom = urlParams.get("r");
     const incomingKey = window.location.hash.slice(1);
 
     (async function init() {
-      wakeServer();
+      fetch(`${BACKEND_URL}/`, { cache: "no-store" }).catch(() => {});
       if (incomingRoom && incomingKey) {
         startReceiver(incomingRoom, incomingKey);
       } else {
@@ -719,17 +740,36 @@
         setTimeout(() => (btn.textContent = "Copiar enlace"), 2000);
       });
 
-      document.getElementById("mailboxBtn").addEventListener("click", uploadToMailbox);
-      document.getElementById("burnBtn").addEventListener("click", burnMailboxFile);
-      document.getElementById("resetSenderBtn").addEventListener("click", () => window.location.reload());
+      document.getElementById("resetSenderBtn").addEventListener("click", () => {
+        if (currentRoom && writeToken) {
+          fetch(`${BACKEND_URL}/pipe/${currentRoom}`, {
+            method: "DELETE",
+            headers: buildAuthHeaders()
+          }).catch(() => {});
+        }
+        window.location.reload();
+      });
     }
 
     async function handleFileChosen(file) {
       selectedFile = file;
       currentRoom = generateRoomId(16);
+      writeToken = generateRoomId(24);
       lastSignalId = 0;
+      engineChosen = false;
+      abortedByUser = false;
       cryptoKey = await generateCryptoKey();
+      readToken = await deriveReadToken(currentRoom, cryptoKey);
       const keyStr = await exportKeyString(cryptoKey);
+
+      const roomRes = await fetch(`${BACKEND_URL}/room/${currentRoom}`, {
+        method: "POST",
+        headers: buildAuthHeaders()
+      });
+      if (roomRes.status === 429) {
+        alert("Has alcanzado el límite temporal de salas por hora. Intenta más tarde.");
+        return;
+      }
 
       const baseUrl = window.location.origin + window.location.pathname;
       const fullLink = `${baseUrl}?r=${currentRoom}#${keyStr}`;
@@ -740,12 +780,6 @@
       document.getElementById("senderFileSize").textContent = formatBytes(file.size);
       document.getElementById("shareLink").value = fullLink;
 
-      const mailboxBtn = document.getElementById("mailboxBtn");
-      if (file.size > MAX_MAILBOX_BYTES) {
-        mailboxBtn.disabled = true;
-        mailboxBtn.textContent = "Archivo mayor a 50 MB: mantén esta ventana abierta para envío directo P2P";
-      }
-
       startSenderPolling();
     }
 
@@ -755,8 +789,13 @@
         try {
           const res = await fetch(
             `${BACKEND_URL}/signal/${currentRoom}?after=${lastSignalId}&exclude=${peerId}`,
-            { cache: "no-store" }
+            { cache: "no-store", headers: buildAuthHeaders() }
           );
+          if (res.status === 403) {
+            clearInterval(pollTimer);
+            document.getElementById("senderStatus").textContent = "Esta sala fue bloqueada por reporte de abuso.";
+            return;
+          }
           if (!res.ok) return;
           const data = await res.json();
           for (const msg of data.messages || []) {
@@ -764,26 +803,41 @@
             const payload = JSON.parse(msg.payload || "{}");
 
             if (msg.type === "join") {
-              document.getElementById("senderStatus").textContent = "Receptor conectado. Negociando túnel directo P2P...";
-              await startSenderWebRTC();
-            } else if (msg.type === "answer" && pc) {
+              document.getElementById("senderStatus").textContent = "Receptor conectado. Estableciendo enlace...";
+              await startSenderHybrid();
+            } else if (msg.type === "answer" && pc && !engineChosen) {
               await pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp: payload.sdp }));
-            } else if (msg.type === "ice" && pc && payload.candidate) {
+            } else if (msg.type === "ice" && pc && payload.candidate && !engineChosen) {
               try {
                 await pc.addIceCandidate(new RTCIceCandidate(payload));
               } catch (e) {}
             }
           }
         } catch (e) {}
-      }, 600);
+      }, 450);
     }
 
-    async function startSenderWebRTC() {
+    function switchToEdgePipeSender() {
+      if (engineChosen) return;
+      engineChosen = true;
+      if (pollTimer) clearInterval(pollTimer);
+      try { if (dc) dc.close(); } catch (e) {}
+      try { if (pc) pc.close(); } catch (e) {}
+      streamFileOverEdgePipe();
+    }
+
+    async function startSenderHybrid() {
       if (pc) pc.close();
       pc = new RTCPeerConnection(ICE_SERVERS);
 
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === "failed") {
+          switchToEdgePipeSender();
+        }
+      };
+
       pc.onicecandidate = event => {
-        if (event.candidate) {
+        if (event.candidate && !engineChosen) {
           sendSignal(currentRoom, peerId, "ice", {
             candidate: event.candidate.candidate,
             sdpMid: event.candidate.sdpMid,
@@ -795,14 +849,101 @@
       dc = pc.createDataChannel("clouddrop", { ordered: true });
       dc.binaryType = "arraybuffer";
       dc.bufferedAmountLowThreshold = 512 * 1024;
-      dc.onopen = () => streamFileOverDataChannel();
+      dc.onopen = () => {
+        if (engineChosen) return;
+        engineChosen = true;
+        if (pollTimer) clearInterval(pollTimer);
+        streamFileOverP2PChannel();
+      };
+
+      setTimeout(() => {
+        if (!engineChosen) switchToEdgePipeSender();
+      }, 4500);
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await sendSignal(currentRoom, peerId, "offer", { sdp: offer.sdp });
     }
 
-    async function sendEncryptedPacket(typeByte, payloadBuffer) {
+    async function uploadPipeChunkWithRetry(roomId, seq, encryptedBuffer) {
+      let attempts = 0;
+      while (!abortedByUser) {
+        try {
+          const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}`, {
+            method: "POST",
+            headers: buildAuthHeaders({ "Content-Type": "application/octet-stream" }),
+            body: encryptedBuffer
+          });
+          if (res.ok) return;
+          if (res.status === 403) {
+            abortedByUser = true;
+            throw new Error("Transferencia bloqueada por seguridad.");
+          }
+          if (res.status === 429) {
+            await sleep(250);
+            continue;
+          }
+        } catch (e) {
+          if (abortedByUser) throw e;
+        }
+        attempts++;
+        if (attempts >= 15) throw new Error(`Error al enviar bloque #${seq}`);
+        await sleep(600);
+      }
+    }
+
+    async function streamFileOverEdgePipe() {
+      const statusEl = document.getElementById("senderStatus");
+      const progressEl = document.getElementById("senderProgress");
+      statusEl.textContent = "Enviando flujo cifrado protegido...";
+
+      await sendSignal(currentRoom, peerId, "pipe-ready", {});
+
+      const totalChunks = selectedFile.size === 0 ? 1 : Math.ceil(selectedFile.size / PIPE_CHUNK_SIZE);
+      const metaBytes = new TextEncoder().encode(JSON.stringify({
+        name: selectedFile.name,
+        type: selectedFile.type || "application/octet-stream",
+        size: selectedFile.size,
+        chunkSize: PIPE_CHUNK_SIZE,
+        totalChunks
+      }));
+      const encryptedMeta = await encryptBuffer(cryptoKey, metaBytes.buffer);
+      await uploadPipeChunkWithRetry(currentRoom, 0, encryptedMeta);
+
+      let nextSeq = 1;
+      let uploadedBytes = 0;
+
+      const workers = Array.from({ length: PIPE_PARALLEL_LANES }, async () => {
+        while (!abortedByUser) {
+          const seq = nextSeq++;
+          if (seq > totalChunks) break;
+
+          const start = (seq - 1) * PIPE_CHUNK_SIZE;
+          const end = Math.min(selectedFile.size, start + PIPE_CHUNK_SIZE);
+          const sliceBuf = await selectedFile.slice(start, end).arrayBuffer();
+          const encryptedSlice = await encryptBuffer(cryptoKey, sliceBuf);
+
+          await uploadPipeChunkWithRetry(currentRoom, seq, encryptedSlice);
+
+          uploadedBytes += (end - start);
+          const pct = selectedFile.size > 0
+            ? Math.min(100, Math.round((uploadedBytes / selectedFile.size) * 100))
+            : 100;
+          progressEl.style.width = pct + "%";
+          statusEl.textContent = `Enviando: ${pct}% (${formatBytes(uploadedBytes)} / ${formatBytes(selectedFile.size)})`;
+        }
+      });
+
+      try {
+        await Promise.all(workers);
+        progressEl.style.width = "100%";
+        statusEl.textContent = "Transferencia completada correctamente.";
+      } catch (err) {
+        statusEl.textContent = `Error en envío: ${err.message}`;
+      }
+    }
+
+    async function sendEncryptedP2PPacket(typeByte, payloadBuffer) {
       const plain = new Uint8Array(1 + payloadBuffer.byteLength);
       plain[0] = typeByte;
       plain.set(new Uint8Array(payloadBuffer), 1);
@@ -819,96 +960,35 @@
       dc.send(encrypted);
     }
 
-    async function streamFileOverDataChannel() {
-      if (pollTimer) clearInterval(pollTimer);
+    async function streamFileOverP2PChannel() {
       const statusEl = document.getElementById("senderStatus");
       const progressEl = document.getElementById("senderProgress");
-      statusEl.textContent = "Enviando archivo cifrado directo P2P...";
+      statusEl.textContent = "Enviando archivo directo P2P...";
 
       const meta = JSON.stringify({
         name: selectedFile.name,
         type: selectedFile.type || "application/octet-stream",
         size: selectedFile.size
       });
-      await sendEncryptedPacket(1, new TextEncoder().encode(meta).buffer);
+      await sendEncryptedP2PPacket(1, new TextEncoder().encode(meta).buffer);
 
       let offset = 0;
       while (offset < selectedFile.size) {
-        const slice = selectedFile.slice(offset, offset + CHUNK_SIZE);
+        const slice = selectedFile.slice(offset, offset + P2P_CHUNK_SIZE);
         const buf = await slice.arrayBuffer();
-        await sendEncryptedPacket(2, buf);
+        await sendEncryptedP2PPacket(2, buf);
         offset += buf.byteLength;
 
         const pct = Math.min(100, Math.round((offset / selectedFile.size) * 100));
         progressEl.style.width = pct + "%";
-        statusEl.textContent = `Enviando P2P: ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
+        statusEl.textContent = `Enviando directo P2P: ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
       }
 
-      await sendEncryptedPacket(3, new ArrayBuffer(0));
-      statusEl.textContent = "Transferencia P2P completada con éxito.";
+      await sendEncryptedP2PPacket(3, new ArrayBuffer(0));
+      statusEl.textContent = "Transferencia completada correctamente.";
     }
 
-    async function uploadToMailbox() {
-      if (!selectedFile || selectedFile.size > MAX_MAILBOX_BYTES || mailboxUploaded) return;
-      const btn = document.getElementById("mailboxBtn");
-      const statusEl = document.getElementById("senderStatus");
-      const progressEl = document.getElementById("senderProgress");
-
-      btn.disabled = true;
-      statusEl.textContent = "Cifrando archivo localmente antes de subir...";
-
-      try {
-        const metaBytes = new TextEncoder().encode(JSON.stringify({
-          name: selectedFile.name,
-          type: selectedFile.type || "application/octet-stream",
-          size: selectedFile.size
-        }));
-        const fileBytes = new Uint8Array(await selectedFile.arrayBuffer());
-
-        const combined = new Uint8Array(4 + metaBytes.length + fileBytes.length);
-        new DataView(combined.buffer).setUint32(0, metaBytes.length, false);
-        combined.set(metaBytes, 4);
-        combined.set(fileBytes, 4 + metaBytes.length);
-
-        const encryptedBlob = new Blob([await encryptBuffer(cryptoKey, combined.buffer)]);
-
-        await new Promise((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          xhr.open("POST", `${BACKEND_URL}/mailbox/${currentRoom}`);
-
-          xhr.upload.onprogress = e => {
-            if (e.lengthComputable) {
-              const pct = Math.round((e.loaded / e.total) * 100);
-              progressEl.style.width = pct + "%";
-              statusEl.textContent = `Subiendo al Buzón Volátil cifrado: ${pct}%`;
-            }
-          };
-
-          xhr.onload = () => {
-            if (xhr.status >= 200 && xhr.status < 300) resolve();
-            else reject(new Error(`Error HTTP ${xhr.status}`));
-          };
-          xhr.onerror = () => reject(new Error("Error de red al subir."));
-          xhr.send(encryptedBlob);
-        });
-
-        mailboxUploaded = true;
-        statusEl.textContent = "Guardado en el Buzón Volátil (se autodestruirá tras 1 descarga o en 20 min).";
-        document.getElementById("burnBtn").classList.remove("hidden");
-        await sendSignal(currentRoom, peerId, "mailbox-ready", {});
-      } catch (err) {
-        btn.disabled = false;
-        statusEl.textContent = `Error al subir al buzón: ${err.message}`;
-      }
-    }
-
-    async function burnMailboxFile() {
-      try {
-        await fetch(`${BACKEND_URL}/mailbox/${currentRoom}`, { method: "DELETE" });
-        document.getElementById("burnBtn").classList.add("hidden");
-        document.getElementById("senderStatus").textContent = "Archivo destruido permanentemente del servidor.";
-      } catch (e) {}
-    }
+    // ==================== RECEPTOR ====================
 
     async function startReceiver(roomId, keyStr) {
       document.getElementById("senderView").classList.add("hidden");
@@ -918,37 +998,63 @@
       });
 
       const statusEl = document.getElementById("receiverStatus");
-      const manualBtn = document.getElementById("manualMailboxBtn");
+      const reportBtn = document.getElementById("reportAbuseBtn");
+
+      reportBtn.addEventListener("click", async () => {
+        if (!confirm("¿Seguro que deseas reportar y bloquear esta transferencia por fraude o abuso?")) return;
+        abortedByUser = true;
+        if (pollTimer) clearInterval(pollTimer);
+        try { if (pc) pc.close(); } catch (e) {}
+        reportBtn.disabled = true;
+        await fetch(`${BACKEND_URL}/abuse/${roomId}`, { method: "POST" }).catch(() => {});
+        statusEl.textContent = "Sala reportada, bloqueada y eliminada permanentemente del servidor.";
+      });
 
       try {
         cryptoKey = await importKeyString(keyStr);
+        writeToken = null;
+        readToken = await deriveReadToken(roomId, cryptoKey);
       } catch (e) {
         statusEl.textContent = "Enlace inválido o clave de descifrado incompleta.";
         return;
       }
 
-      manualBtn.addEventListener("click", () => downloadFromMailbox(roomId));
-
       let receivedMeta = null;
       let receivedChunks = [];
       let receivedBytes = 0;
-      let p2pConnected = false;
+      let p2pOfferReceived = false;
+      let p2pChannelOpened = false;
+      let pipeReceiverStarted = false;
       let pendingIce = [];
       lastSignalId = 0;
 
-      statusEl.textContent = "Conectando con el emisor...";
+      function startEdgePipeReceiverOnce() {
+        if (pipeReceiverStarted || p2pChannelOpened || abortedByUser) return;
+        pipeReceiverStarted = true;
+        if (pollTimer) clearInterval(pollTimer);
+        try { if (pc) pc.close(); } catch (e) {}
+        receiveFileOverEdgePipe(roomId);
+      }
+
+      statusEl.textContent = "Conectando con el remitente...";
       await sendSignal(roomId, peerId, "join", {});
 
       setTimeout(() => {
-        if (!p2pConnected) downloadFromMailbox(roomId);
-      }, 1500);
+        if (!p2pChannelOpened && !abortedByUser) startEdgePipeReceiverOnce();
+      }, 4000);
 
       pollTimer = setInterval(async () => {
+        if (abortedByUser) return;
         try {
           const res = await fetch(
             `${BACKEND_URL}/signal/${roomId}?after=${lastSignalId}&exclude=${peerId}`,
-            { cache: "no-store" }
+            { cache: "no-store", headers: buildAuthHeaders() }
           );
+          if (res.status === 403) {
+            clearInterval(pollTimer);
+            statusEl.textContent = "Esta sala fue bloqueada o ya no está disponible.";
+            return;
+          }
           if (!res.ok) return;
           const data = await res.json();
 
@@ -956,16 +1062,21 @@
             lastSignalId = Math.max(lastSignalId, msg.id);
             const payload = JSON.parse(msg.payload || "{}");
 
-            if (msg.type === "mailbox-ready" && !p2pConnected) {
-              downloadFromMailbox(roomId);
-            } else if (msg.type === "offer") {
-              p2pConnected = true;
-              manualBtn.classList.add("hidden");
+            if (msg.type === "pipe-ready") {
+              startEdgePipeReceiverOnce();
+            } else if (msg.type === "offer" && !p2pOfferReceived) {
+              p2pOfferReceived = true;
               statusEl.textContent = "Conectando túnel directo P2P...";
 
               pc = new RTCPeerConnection(ICE_SERVERS);
+              pc.oniceconnectionstatechange = () => {
+                if (pc.iceConnectionState === "failed") {
+                  startEdgePipeReceiverOnce();
+                }
+              };
+
               pc.onicecandidate = e => {
-                if (e.candidate) {
+                if (e.candidate && !pipeReceiverStarted) {
                   sendSignal(roomId, peerId, "ice", {
                     candidate: e.candidate.candidate,
                     sdpMid: e.candidate.sdpMid,
@@ -975,10 +1086,13 @@
               };
 
               pc.ondatachannel = e => {
+                if (pipeReceiverStarted || abortedByUser) return;
+                p2pChannelOpened = true;
                 if (pollTimer) clearInterval(pollTimer);
                 const channel = e.channel;
                 channel.binaryType = "arraybuffer";
                 channel.onmessage = async ev => {
+                  if (abortedByUser) return;
                   const decrypted = new Uint8Array(await decryptBuffer(cryptoKey, ev.data));
                   const packetType = decrypted[0];
                   const body = decrypted.slice(1);
@@ -994,7 +1108,7 @@
                     receivedBytes += body.byteLength;
                     const pct = Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100));
                     document.getElementById("receiverProgress").style.width = pct + "%";
-                    statusEl.textContent = `Recibiendo y descifrando P2P: ${pct}%`;
+                    statusEl.textContent = `Recibiendo directo P2P: ${pct}%`;
                   } else if (packetType === 3 && receivedMeta) {
                     const blob = new Blob(receivedChunks, { type: receivedMeta.type });
                     triggerDownload(blob, receivedMeta.name);
@@ -1013,7 +1127,7 @@
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
               await sendSignal(roomId, peerId, "answer", { sdp: answer.sdp });
-            } else if (msg.type === "ice" && payload.candidate) {
+            } else if (msg.type === "ice" && payload.candidate && !pipeReceiverStarted) {
               if (pc && pc.remoteDescription) {
                 try { await pc.addIceCandidate(new RTCIceCandidate(payload)); } catch (e) {}
               } else {
@@ -1022,59 +1136,85 @@
             }
           }
         } catch (e) {}
-      }, 600);
+      }, 450);
     }
 
-    async function downloadFromMailbox(roomId) {
+    async function downloadPipeChunkBlocking(roomId, seq, maxWaitMs = 120000) {
+      const start = Date.now();
+      while (!abortedByUser) {
+        try {
+          const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}`, {
+            cache: "no-store",
+            headers: buildAuthHeaders()
+          });
+          if (res.ok) return await res.arrayBuffer();
+          if (res.status === 403) {
+            abortedByUser = true;
+            throw new Error("Esta sala fue bloqueada o el enlace expiró.");
+          }
+        } catch (e) {
+          if (abortedByUser) throw e;
+        }
+        if (Date.now() - start > maxWaitMs) {
+          throw new Error(`Tiempo de espera agotado en bloque #${seq}`);
+        }
+        await sleep(250);
+      }
+      throw new Error("Descarga detenida.");
+    }
+
+    async function receiveFileOverEdgePipe(roomId) {
       const statusEl = document.getElementById("receiverStatus");
       const progressEl = document.getElementById("receiverProgress");
-      const manualBtn = document.getElementById("manualMailboxBtn");
-
-      manualBtn.classList.add("hidden");
-      statusEl.textContent = "Buscando paquete cifrado en el Buzón Volátil...";
 
       try {
-        const response = await fetch(`${BACKEND_URL}/mailbox/${roomId}`);
-        if (response.status === 404) {
-          statusEl.textContent = "Esperando a que el emisor abra el enlace o suba el archivo...";
-          return;
-        }
-        if (!response.ok) throw new Error(`Error del servidor (${response.status})`);
+        statusEl.textContent = "Conectando con flujo cifrado...";
+        const encryptedMeta = await downloadPipeChunkBlocking(roomId, 0, 90000);
+        const metaPlain = await decryptBuffer(cryptoKey, encryptedMeta);
+        const meta = JSON.parse(new TextDecoder().decode(metaPlain));
 
-        const total = Number(response.headers.get("content-length")) || 0;
-        const reader = response.body.getReader();
-        const chunks = [];
-        let loaded = 0;
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          loaded += value.byteLength;
-          if (total > 0) {
-            const pct = Math.round((loaded / total) * 100);
-            progressEl.style.width = pct + "%";
-            statusEl.textContent = `Descargando paquete cifrado: ${pct}%`;
-          }
-        }
-
-        statusEl.textContent = "Descifrando archivo en tu navegador...";
-        const encryptedFull = await new Blob(chunks).arrayBuffer();
-        const decryptedFull = new Uint8Array(await decryptBuffer(cryptoKey, encryptedFull));
-
-        const metaLen = new DataView(decryptedFull.buffer).getUint32(0, false);
-        const meta = JSON.parse(new TextDecoder().decode(decryptedFull.slice(4, 4 + metaLen)));
-        const fileData = decryptedFull.slice(4 + metaLen);
-
+        const totalChunks = meta.totalChunks || (meta.size === 0 ? 1 : Math.ceil(meta.size / PIPE_CHUNK_SIZE));
         document.getElementById("receiverFileName").textContent = meta.name;
         document.getElementById("receiverFileSize").textContent = formatBytes(meta.size);
 
-        triggerDownload(new Blob([fileData], { type: meta.type }), meta.name);
-        statusEl.textContent = "Descarga completada y paquete autodestruido del servidor.";
+        const orderedBlobs = new Array(totalChunks);
+        let nextSeq = 1;
+        let receivedBytes = 0;
+
+        const workers = Array.from({ length: PIPE_PARALLEL_LANES }, async () => {
+          while (!abortedByUser) {
+            const seq = nextSeq++;
+            if (seq > totalChunks) break;
+
+            const encChunk = await downloadPipeChunkBlocking(roomId, seq, 120000);
+            const plainChunk = await decryptBuffer(cryptoKey, encChunk);
+            orderedBlobs[seq - 1] = plainChunk;
+
+            receivedBytes += plainChunk.byteLength;
+            const pct = meta.size > 0
+              ? Math.min(100, Math.round((receivedBytes / meta.size) * 100))
+              : 100;
+            progressEl.style.width = pct + "%";
+            statusEl.textContent = `Recibiendo y descifrando: ${pct}% (${formatBytes(receivedBytes)} / ${formatBytes(meta.size)})`;
+          }
+        });
+
+        await Promise.all(workers);
+        if (abortedByUser) return;
+
+        const finalBlob = new Blob(orderedBlobs, { type: meta.type || "application/octet-stream" });
+        triggerDownload(finalBlob, meta.name);
+
+        fetch(`${BACKEND_URL}/pipe/${roomId}`, {
+          method: "DELETE",
+          headers: buildAuthHeaders()
+        }).catch(() => {});
+
+        progressEl.style.width = "100%";
+        statusEl.textContent = "Archivo descifrado y guardado en tu dispositivo.";
         document.getElementById("newTransferBtn").classList.remove("hidden");
       } catch (err) {
-        statusEl.textContent = `No se pudo descargar: ${err.message}`;
-        manualBtn.classList.remove("hidden");
+        statusEl.textContent = `No se pudo completar la descarga: ${err.message}`;
       }
     }
 
