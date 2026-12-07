@@ -666,17 +666,17 @@
       return crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
     }
 
-    function buildAuthHeaders(extra = {}) {
-      const headers = { ...extra };
-      if (writeToken) headers["X-Write-Token"] = writeToken;
-      if (readToken) headers["X-Read-Token"] = readToken;
-      return headers;
+    function authQuery() {
+      const params = new URLSearchParams();
+      if (writeToken) params.set("wt", writeToken);
+      if (readToken) params.set("rt", readToken);
+      return params.toString();
     }
 
     async function sendSignal(roomId, senderId, type, payloadObj = {}) {
-      await fetch(`${BACKEND_URL}/signal/${roomId}`, {
+      await fetch(`${BACKEND_URL}/signal/${roomId}?${authQuery()}`, {
         method: "POST",
-        headers: buildAuthHeaders({ "Content-Type": "application/json" }),
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: JSON.stringify({
           sender: senderId,
           type,
@@ -729,7 +729,11 @@
         if (e.dataTransfer.files.length) handleFileChosen(e.dataTransfer.files[0]);
       });
       fileInput.addEventListener("change", () => {
-        if (fileInput.files.length) handleFileChosen(fileInput.files[0]);
+        if (fileInput.files.length) {
+          const chosen = fileInput.files[0];
+          fileInput.value = "";
+          handleFileChosen(chosen);
+        }
       });
 
       document.getElementById("copyBtn").addEventListener("click", async () => {
@@ -742,9 +746,8 @@
 
       document.getElementById("resetSenderBtn").addEventListener("click", () => {
         if (currentRoom && writeToken) {
-          fetch(`${BACKEND_URL}/pipe/${currentRoom}`, {
-            method: "DELETE",
-            headers: buildAuthHeaders()
+          fetch(`${BACKEND_URL}/pipe/${currentRoom}?${authQuery()}`, {
+            method: "DELETE"
           }).catch(() => {});
         }
         window.location.reload();
@@ -758,29 +761,41 @@
       lastSignalId = 0;
       engineChosen = false;
       abortedByUser = false;
-      cryptoKey = await generateCryptoKey();
-      readToken = await deriveReadToken(currentRoom, cryptoKey);
-      const keyStr = await exportKeyString(cryptoKey);
 
-      const roomRes = await fetch(`${BACKEND_URL}/room/${currentRoom}`, {
-        method: "POST",
-        headers: buildAuthHeaders()
-      });
-      if (roomRes.status === 429) {
-        alert("Has alcanzado el límite temporal de salas por hora. Intenta más tarde.");
-        return;
-      }
-
-      const baseUrl = window.location.origin + window.location.pathname;
-      const fullLink = `${baseUrl}?r=${currentRoom}#${keyStr}`;
-
+      // Mostrar la tarjeta y los datos del archivo de inmediato sin esperar a la red
       document.getElementById("dropzone").classList.add("hidden");
       document.getElementById("sharePanel").classList.remove("hidden");
       document.getElementById("senderFileName").textContent = file.name;
       document.getElementById("senderFileSize").textContent = formatBytes(file.size);
-      document.getElementById("shareLink").value = fullLink;
+      document.getElementById("senderProgress").style.width = "0%";
+      document.getElementById("senderStatus").textContent = "Preparando enlace cifrado...";
 
-      startSenderPolling();
+      try {
+        cryptoKey = await generateCryptoKey();
+        readToken = await deriveReadToken(currentRoom, cryptoKey);
+        const keyStr = await exportKeyString(cryptoKey);
+
+        const baseUrl = window.location.origin + window.location.pathname;
+        const fullLink = `${baseUrl}?r=${currentRoom}#${keyStr}`;
+        document.getElementById("shareLink").value = fullLink;
+        document.getElementById("senderStatus").textContent = "Esperando a que el receptor abra el enlace...";
+
+        const roomRes = await fetch(`${BACKEND_URL}/room/${currentRoom}?${authQuery()}`, {
+          method: "POST"
+        });
+        if (roomRes.status === 429) {
+          document.getElementById("senderStatus").textContent = "Límite temporal de salas alcanzado. Intenta más tarde.";
+          return;
+        }
+        if (!roomRes.ok) {
+          document.getElementById("senderStatus").textContent = "Error al registrar la sala en el servidor.";
+          return;
+        }
+
+        startSenderPolling();
+      } catch (err) {
+        document.getElementById("senderStatus").textContent = `Error de conexión: ${err.message}`;
+      }
     }
 
     function startSenderPolling() {
@@ -788,8 +803,8 @@
       pollTimer = setInterval(async () => {
         try {
           const res = await fetch(
-            `${BACKEND_URL}/signal/${currentRoom}?after=${lastSignalId}&exclude=${peerId}`,
-            { cache: "no-store", headers: buildAuthHeaders() }
+            `${BACKEND_URL}/signal/${currentRoom}?after=${lastSignalId}&exclude=${peerId}&${authQuery()}`,
+            { cache: "no-store" }
           );
           if (res.status === 403) {
             clearInterval(pollTimer);
@@ -869,9 +884,8 @@
       let attempts = 0;
       while (!abortedByUser) {
         try {
-          const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}`, {
+          const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}?${authQuery()}`, {
             method: "POST",
-            headers: buildAuthHeaders({ "Content-Type": "application/octet-stream" }),
             body: encryptedBuffer
           });
           if (res.ok) return;
@@ -1047,8 +1061,8 @@
         if (abortedByUser) return;
         try {
           const res = await fetch(
-            `${BACKEND_URL}/signal/${roomId}?after=${lastSignalId}&exclude=${peerId}`,
-            { cache: "no-store", headers: buildAuthHeaders() }
+            `${BACKEND_URL}/signal/${roomId}?after=${lastSignalId}&exclude=${peerId}&${authQuery()}`,
+            { cache: "no-store" }
           );
           if (res.status === 403) {
             clearInterval(pollTimer);
@@ -1143,9 +1157,8 @@
       const start = Date.now();
       while (!abortedByUser) {
         try {
-          const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}`, {
-            cache: "no-store",
-            headers: buildAuthHeaders()
+          const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}?${authQuery()}`, {
+            cache: "no-store"
           });
           if (res.ok) return await res.arrayBuffer();
           if (res.status === 403) {
@@ -1205,9 +1218,8 @@
         const finalBlob = new Blob(orderedBlobs, { type: meta.type || "application/octet-stream" });
         triggerDownload(finalBlob, meta.name);
 
-        fetch(`${BACKEND_URL}/pipe/${roomId}`, {
-          method: "DELETE",
-          headers: buildAuthHeaders()
+        fetch(`${BACKEND_URL}/pipe/${roomId}?${authQuery()}`, {
+          method: "DELETE"
         }).catch(() => {});
 
         progressEl.style.width = "100%";
