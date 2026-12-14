@@ -91,7 +91,7 @@
 
     <h2>1. Arquitectura de Conocimiento Cero (Zero-Knowledge)</h2>
     <p>
-      CloudDrop opera bajo un modelo de cifrado local de extremo a extremo mediante el algoritmo <strong>AES-256-GCM</strong>.
+      CloudDrop opera bajo un modelo de cifrado local de extremo a extremo mediante cifrado simétrico de grado militar.
       Tanto el contenido de los archivos como sus metadatos (nombre original, tipo y tamaño) se cifran íntegramente en el
       dispositivo del remitente antes de transmitirse. La clave de descifrado viaja exclusivamente en el fragmento local del
       enlace (<code>#</code>) y nunca se envía, procesa ni almacena en los servidores de CloudDrop.
@@ -102,7 +102,7 @@
       CloudDrop no exige registro de cuentas ni solicita nombres, números telefónicos o direcciones de correo para realizar
       transferencias básicas. Cuando una transferencia utiliza el relevo temporal de red, los fragmentos cifrados se almacenan
       únicamente en tránsito y se eliminan de forma automática e irreversible en el instante en que el destinatario los descarga,
-      o tras un máximo de 30 minutos en caso de transferencias interrumpidas.
+      o tras un máximo de 30 minutos en caso de transferencias incompletas.
     </p>
 
     <h2>3. Prohibición Estricta de Actividades Ilícitas, Fraudes y Delitos</h2>
