@@ -585,8 +585,8 @@
   <script>
     const BACKEND_URL = "https://zero.clouddrop.workers.dev";
     const P2P_CHUNK_SIZE = 64 * 1024;
-    const PIPE_CHUNK_SIZE = 512 * 1024;
-    const PIPE_PARALLEL_LANES = 4;
+    const PIPE_CHUNK_SIZE = 256 * 1024; // 256 KB por bloque para fluidez en cualquier red
+    const PIPE_PARALLEL_LANES = 2;
 
     const ICE_SERVERS = {
       iceServers: [
@@ -676,7 +676,7 @@
     async function sendSignal(roomId, senderId, type, payloadObj = {}) {
       await fetch(`${BACKEND_URL}/signal/${roomId}?${authQuery()}`, {
         method: "POST",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        mode: "cors",
         body: JSON.stringify({
           sender: senderId,
           type,
@@ -705,7 +705,7 @@
     const incomingKey = window.location.hash.slice(1);
 
     (async function init() {
-      fetch(`${BACKEND_URL}/`, { cache: "no-store" }).catch(() => {});
+      fetch(`${BACKEND_URL}/`, { cache: "no-store", mode: "cors" }).catch(() => {});
       if (incomingRoom && incomingKey) {
         startReceiver(incomingRoom, incomingKey);
       } else {
@@ -747,7 +747,8 @@
       document.getElementById("resetSenderBtn").addEventListener("click", () => {
         if (currentRoom && writeToken) {
           fetch(`${BACKEND_URL}/pipe/${currentRoom}?${authQuery()}`, {
-            method: "DELETE"
+            method: "DELETE",
+            mode: "cors"
           }).catch(() => {});
         }
         window.location.reload();
@@ -762,7 +763,6 @@
       engineChosen = false;
       abortedByUser = false;
 
-      // Mostrar la tarjeta y los datos del archivo de inmediato sin esperar a la red
       document.getElementById("dropzone").classList.add("hidden");
       document.getElementById("sharePanel").classList.remove("hidden");
       document.getElementById("senderFileName").textContent = file.name;
@@ -778,23 +778,29 @@
         const baseUrl = window.location.origin + window.location.pathname;
         const fullLink = `${baseUrl}?r=${currentRoom}#${keyStr}`;
         document.getElementById("shareLink").value = fullLink;
-        document.getElementById("senderStatus").textContent = "Esperando a que el receptor abra el enlace...";
+        document.getElementById("senderStatus").textContent = "Registrando sala segura...";
 
         const roomRes = await fetch(`${BACKEND_URL}/room/${currentRoom}?${authQuery()}`, {
-          method: "POST"
+          method: "POST",
+          mode: "cors",
+          body: "{}"
         });
-        if (roomRes.status === 429) {
-          document.getElementById("senderStatus").textContent = "Límite temporal de salas alcanzado. Intenta más tarde.";
-          return;
-        }
+
         if (!roomRes.ok) {
-          document.getElementById("senderStatus").textContent = "Error al registrar la sala en el servidor.";
+          let detail = `HTTP ${roomRes.status}`;
+          try {
+            const errJson = await roomRes.json();
+            if (errJson && errJson.error) detail = errJson.error;
+          } catch (e) {}
+          document.getElementById("senderStatus").textContent = `No se pudo iniciar la sala: ${detail}`;
           return;
         }
 
+        document.getElementById("senderStatus").textContent = "Esperando a que el receptor abra el enlace...";
         startSenderPolling();
       } catch (err) {
-        document.getElementById("senderStatus").textContent = `Error de conexión: ${err.message}`;
+        document.getElementById("senderStatus").textContent =
+          `Sin conexión con zero.clouddrop.workers.dev (${err.message}). Desactiva los Escudos de Brave en esta página.`;
       }
     }
 
@@ -804,7 +810,7 @@
         try {
           const res = await fetch(
             `${BACKEND_URL}/signal/${currentRoom}?after=${lastSignalId}&exclude=${peerId}&${authQuery()}`,
-            { cache: "no-store" }
+            { cache: "no-store", mode: "cors" }
           );
           if (res.status === 403) {
             clearInterval(pollTimer);
@@ -818,7 +824,7 @@
             const payload = JSON.parse(msg.payload || "{}");
 
             if (msg.type === "join") {
-              document.getElementById("senderStatus").textContent = "Receptor conectado. Estableciendo enlace...";
+              document.getElementById("senderStatus").textContent = "Receptor conectado. Abriendo canal...";
               await startSenderHybrid();
             } else if (msg.type === "answer" && pc && !engineChosen) {
               await pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp: payload.sdp }));
@@ -829,7 +835,7 @@
             }
           }
         } catch (e) {}
-      }, 450);
+      }, 400);
     }
 
     function switchToEdgePipeSender() {
@@ -861,7 +867,7 @@
         }
       };
 
-      dc = pc.createDataChannel("clouddrop", { ordered: true });
+      dc = pc.createDataChannel("clouddrop", { ordered = true });
       dc.binaryType = "arraybuffer";
       dc.bufferedAmountLowThreshold = 512 * 1024;
       dc.onopen = () => {
@@ -871,9 +877,10 @@
         streamFileOverP2PChannel();
       };
 
+      // Conmuta automáticamente a los 2 segundos si P2P directo no abre en esta red
       setTimeout(() => {
         if (!engineChosen) switchToEdgePipeSender();
-      }, 4500);
+      }, 2000);
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -886,6 +893,7 @@
         try {
           const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}?${authQuery()}`, {
             method: "POST",
+            mode: "cors",
             body: encryptedBuffer
           });
           if (res.ok) return;
@@ -894,22 +902,22 @@
             throw new Error("Transferencia bloqueada por seguridad.");
           }
           if (res.status === 429) {
-            await sleep(250);
+            await sleep(200);
             continue;
           }
         } catch (e) {
           if (abortedByUser) throw e;
         }
         attempts++;
-        if (attempts >= 15) throw new Error(`Error al enviar bloque #${seq}`);
-        await sleep(600);
+        if (attempts >= 20) throw new Error(`Error al enviar bloque #${seq}`);
+        await sleep(500);
       }
     }
 
     async function streamFileOverEdgePipe() {
       const statusEl = document.getElementById("senderStatus");
       const progressEl = document.getElementById("senderProgress");
-      statusEl.textContent = "Enviando flujo cifrado protegido...";
+      statusEl.textContent = "Modo: Puente cifrado CloudDrop...";
 
       await sendSignal(currentRoom, peerId, "pipe-ready", {});
 
@@ -944,7 +952,7 @@
             ? Math.min(100, Math.round((uploadedBytes / selectedFile.size) * 100))
             : 100;
           progressEl.style.width = pct + "%";
-          statusEl.textContent = `Enviando: ${pct}% (${formatBytes(uploadedBytes)} / ${formatBytes(selectedFile.size)})`;
+          statusEl.textContent = `Enviando (Puente cifrado): ${pct}% (${formatBytes(uploadedBytes)} / ${formatBytes(selectedFile.size)})`;
         }
       });
 
@@ -977,7 +985,7 @@
     async function streamFileOverP2PChannel() {
       const statusEl = document.getElementById("senderStatus");
       const progressEl = document.getElementById("senderProgress");
-      statusEl.textContent = "Enviando archivo directo P2P...";
+      statusEl.textContent = "Modo: Directo P2P...";
 
       const meta = JSON.stringify({
         name: selectedFile.name,
@@ -995,7 +1003,7 @@
 
         const pct = Math.min(100, Math.round((offset / selectedFile.size) * 100));
         progressEl.style.width = pct + "%";
-        statusEl.textContent = `Enviando directo P2P: ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
+        statusEl.textContent = `Enviando (Directo P2P): ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
       }
 
       await sendEncryptedP2PPacket(3, new ArrayBuffer(0));
@@ -1020,7 +1028,7 @@
         if (pollTimer) clearInterval(pollTimer);
         try { if (pc) pc.close(); } catch (e) {}
         reportBtn.disabled = true;
-        await fetch(`${BACKEND_URL}/abuse/${roomId}`, { method: "POST" }).catch(() => {});
+        await fetch(`${BACKEND_URL}/abuse/${roomId}`, { method: "POST", mode: "cors", body: "{}" }).catch(() => {});
         statusEl.textContent = "Sala reportada, bloqueada y eliminada permanentemente del servidor.";
       });
 
@@ -1051,18 +1059,23 @@
       }
 
       statusEl.textContent = "Conectando con el remitente...";
-      await sendSignal(roomId, peerId, "join", {});
+      try {
+        await sendSignal(roomId, peerId, "join", {});
+      } catch (err) {
+        statusEl.textContent = `No se pudo conectar con el servidor (${err.message}).`;
+        return;
+      }
 
       setTimeout(() => {
         if (!p2pChannelOpened && !abortedByUser) startEdgePipeReceiverOnce();
-      }, 4000);
+      }, 2500);
 
       pollTimer = setInterval(async () => {
         if (abortedByUser) return;
         try {
           const res = await fetch(
             `${BACKEND_URL}/signal/${roomId}?after=${lastSignalId}&exclude=${peerId}&${authQuery()}`,
-            { cache: "no-store" }
+            { cache: "no-store", mode: "cors" }
           );
           if (res.status === 403) {
             clearInterval(pollTimer);
@@ -1080,7 +1093,7 @@
               startEdgePipeReceiverOnce();
             } else if (msg.type === "offer" && !p2pOfferReceived) {
               p2pOfferReceived = true;
-              statusEl.textContent = "Conectando túnel directo P2P...";
+              statusEl.textContent = "Negociando enlace directo...";
 
               pc = new RTCPeerConnection(ICE_SERVERS);
               pc.oniceconnectionstatechange = () => {
@@ -1122,7 +1135,7 @@
                     receivedBytes += body.byteLength;
                     const pct = Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100));
                     document.getElementById("receiverProgress").style.width = pct + "%";
-                    statusEl.textContent = `Recibiendo directo P2P: ${pct}%`;
+                    statusEl.textContent = `Recibiendo (Directo P2P): ${pct}%`;
                   } else if (packetType === 3 && receivedMeta) {
                     const blob = new Blob(receivedChunks, { type: receivedMeta.type });
                     triggerDownload(blob, receivedMeta.name);
@@ -1150,7 +1163,7 @@
             }
           }
         } catch (e) {}
-      }, 450);
+      }, 400);
     }
 
     async function downloadPipeChunkBlocking(roomId, seq, maxWaitMs = 120000) {
@@ -1158,7 +1171,8 @@
       while (!abortedByUser) {
         try {
           const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}?${authQuery()}`, {
-            cache: "no-store"
+            cache: "no-store",
+            mode: "cors"
           });
           if (res.ok) return await res.arrayBuffer();
           if (res.status === 403) {
@@ -1171,7 +1185,7 @@
         if (Date.now() - start > maxWaitMs) {
           throw new Error(`Tiempo de espera agotado en bloque #${seq}`);
         }
-        await sleep(250);
+        await sleep(220);
       }
       throw new Error("Descarga detenida.");
     }
@@ -1181,7 +1195,7 @@
       const progressEl = document.getElementById("receiverProgress");
 
       try {
-        statusEl.textContent = "Conectando con flujo cifrado...";
+        statusEl.textContent = "Modo: Puente cifrado CloudDrop...";
         const encryptedMeta = await downloadPipeChunkBlocking(roomId, 0, 90000);
         const metaPlain = await decryptBuffer(cryptoKey, encryptedMeta);
         const meta = JSON.parse(new TextDecoder().decode(metaPlain));
@@ -1208,7 +1222,7 @@
               ? Math.min(100, Math.round((receivedBytes / meta.size) * 100))
               : 100;
             progressEl.style.width = pct + "%";
-            statusEl.textContent = `Recibiendo y descifrando: ${pct}% (${formatBytes(receivedBytes)} / ${formatBytes(meta.size)})`;
+            statusEl.textContent = `Recibiendo (Puente cifrado): ${pct}% (${formatBytes(receivedBytes)} / ${formatBytes(meta.size)})`;
           }
         });
 
@@ -1219,7 +1233,8 @@
         triggerDownload(finalBlob, meta.name);
 
         fetch(`${BACKEND_URL}/pipe/${roomId}?${authQuery()}`, {
-          method: "DELETE"
+          method: "DELETE",
+          mode: "cors"
         }).catch(() => {});
 
         progressEl.style.width = "100%";
