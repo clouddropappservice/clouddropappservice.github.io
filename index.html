@@ -222,6 +222,12 @@
       color: var(--text-muted);
     }
 
+    .manual-link-bar {
+      margin-top: 1rem;
+      display: flex;
+      gap: 0.55rem;
+    }
+
     .hidden {
       display: none !important;
     }
@@ -508,6 +514,11 @@
           <input type="file" id="fileInput" class="hidden" />
         </div>
 
+        <div id="manualReceiveBox" class="manual-link-bar">
+          <input type="text" id="manualLinkInput" placeholder="O pega aquí un enlace de CloudDrop para recibir..." />
+          <button id="manualReceiveBtn" type="button">Recibir</button>
+        </div>
+
         <div id="sharePanel" class="transfer-panel hidden">
           <div class="file-meta">
             <span id="senderFileName" class="file-name">archivo.zip</span>
@@ -517,7 +528,7 @@
           <p class="field-label">Enlace privado de transferencia (la clave nunca toca el servidor):</p>
           <div class="link-box">
             <input type="text" id="shareLink" readonly />
-            <button id="copyBtn">Copiar enlace</button>
+            <button id="copyBtn" type="button">Copiar enlace</button>
           </div>
 
           <div class="progress-wrap">
@@ -525,7 +536,7 @@
           </div>
           <p id="senderStatus" class="status-text">Esperando a que el receptor abra el enlace...</p>
 
-          <button id="resetSenderBtn" class="btn-secondary">Enviar otro archivo</button>
+          <button id="resetSenderBtn" class="btn-secondary" type="button">Enviar otro archivo</button>
         </div>
       </div>
 
@@ -543,10 +554,10 @@
           <p id="receiverStatus" class="status-text">Conectando con el remitente...</p>
           <p class="safety-note">Acepta archivos únicamente de remitentes de confianza y verifica su extensión antes de abrirlos.</p>
 
-          <button id="newTransferBtn" class="btn-secondary hidden">
+          <button id="newTransferBtn" class="btn-secondary hidden" type="button">
             Enviar un archivo nuevo
           </button>
-          <button id="reportAbuseBtn" class="btn-abuse">
+          <button id="reportAbuseBtn" class="btn-abuse" type="button">
             Reportar abuso o fraude (bloquea esta sala al instante)
           </button>
         </div>
@@ -585,7 +596,7 @@
   <script>
     const BACKEND_URL = "https://zero.clouddrop.workers.dev";
     const P2P_CHUNK_SIZE = 64 * 1024;
-    const PIPE_CHUNK_SIZE = 256 * 1024; // 256 KB por bloque para fluidez en cualquier red
+    const PIPE_CHUNK_SIZE = 256 * 1024;
     const PIPE_PARALLEL_LANES = 2;
 
     const ICE_SERVERS = {
@@ -702,11 +713,11 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     const incomingRoom = urlParams.get("r");
-    const incomingKey = window.location.hash.slice(1);
+    const incomingKey = urlParams.get("k") || window.location.hash.replace(/^#/, "");
 
-    (async function init() {
+    (function init() {
       fetch(`${BACKEND_URL}/`, { cache: "no-store", mode: "cors" }).catch(() => {});
-      if (incomingRoom && incomingKey) {
+      if (incomingRoom) {
         startReceiver(incomingRoom, incomingKey);
       } else {
         setupSenderUI();
@@ -736,6 +747,21 @@
         }
       });
 
+      document.getElementById("manualReceiveBtn").addEventListener("click", () => {
+        const raw = document.getElementById("manualLinkInput").value.trim();
+        if (!raw) return;
+        try {
+          const parsed = new URL(raw);
+          const r = parsed.searchParams.get("r");
+          const k = parsed.searchParams.get("k") || parsed.hash.replace(/^#/, "");
+          if (r) {
+            startReceiver(r, k);
+            return;
+          }
+        } catch (e) {}
+        alert("El enlace pegado no es válido.");
+      });
+
       document.getElementById("copyBtn").addEventListener("click", async () => {
         const linkInput = document.getElementById("shareLink");
         await navigator.clipboard.writeText(linkInput.value);
@@ -751,7 +777,7 @@
             mode: "cors"
           }).catch(() => {});
         }
-        window.location.reload();
+        window.location.href = window.location.origin + window.location.pathname;
       });
     }
 
@@ -764,6 +790,7 @@
       abortedByUser = false;
 
       document.getElementById("dropzone").classList.add("hidden");
+      document.getElementById("manualReceiveBox").classList.add("hidden");
       document.getElementById("sharePanel").classList.remove("hidden");
       document.getElementById("senderFileName").textContent = file.name;
       document.getElementById("senderFileSize").textContent = formatBytes(file.size);
@@ -800,7 +827,7 @@
         startSenderPolling();
       } catch (err) {
         document.getElementById("senderStatus").textContent =
-          `Sin conexión con zero.clouddrop.workers.dev (${err.message}). Desactiva los Escudos de Brave en esta página.`;
+          `Sin conexión con zero.clouddrop.workers.dev (${err.message}).`;
       }
     }
 
@@ -867,7 +894,7 @@
         }
       };
 
-      dc = pc.createDataChannel("clouddrop", { ordered = true });
+      dc = pc.createDataChannel("clouddrop", { ordered: true });
       dc.binaryType = "arraybuffer";
       dc.bufferedAmountLowThreshold = 512 * 1024;
       dc.onopen = () => {
@@ -877,14 +904,13 @@
         streamFileOverP2PChannel();
       };
 
-      // Conmuta automáticamente a los 2 segundos si P2P directo no abre en esta red
       setTimeout(() => {
         if (!engineChosen) switchToEdgePipeSender();
       }, 2000);
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await sendSignal(currentRoom, peerId, "offer", { sdp: offer.sdp });
+      await sendSignal(roomId, peerId, "offer", { sdp: offer.sdp });
     }
 
     async function uploadPipeChunkWithRetry(roomId, seq, encryptedBuffer) {
@@ -1032,12 +1058,19 @@
         statusEl.textContent = "Sala reportada, bloqueada y eliminada permanentemente del servidor.";
       });
 
+      if (!keyStr) {
+        statusEl.textContent = "Enlace incompleto: falta la clave después de #. Copia el enlace completo e inténtalo de nuevo.";
+        document.getElementById("newTransferBtn").classList.remove("hidden");
+        return;
+      }
+
       try {
         cryptoKey = await importKeyString(keyStr);
         writeToken = null;
         readToken = await deriveReadToken(roomId, cryptoKey);
       } catch (e) {
         statusEl.textContent = "Enlace inválido o clave de descifrado incompleta.";
+        document.getElementById("newTransferBtn").classList.remove("hidden");
         return;
       }
 
