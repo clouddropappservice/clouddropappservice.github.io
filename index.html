@@ -510,7 +510,7 @@
             </svg>
           </div>
           <h2>Arrastra un archivo aquí o haz clic para elegir</h2>
-          <p>Envío directo sin límite de tamaño &nbsp;·&nbsp; Cifrado AES-256-GCM</p>
+          <p>Envío directo sin límite de tamaño &nbsp;·&nbsp; Cifrado de extremo a extremo</p>
           <input type="file" id="fileInput" class="hidden" />
         </div>
 
@@ -910,7 +910,7 @@
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await sendSignal(roomId, peerId, "offer", { sdp: offer.sdp });
+      await sendSignal(currentRoom, peerId, "offer", { sdp: offer.sdp });
     }
 
     async function uploadPipeChunkWithRetry(roomId, seq, encryptedBuffer) {
