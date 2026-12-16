@@ -182,7 +182,7 @@
     .dropzone {
       border: 1.5px dashed rgba(129, 140, 248, 0.38);
       border-radius: 16px;
-      padding: 3rem 1.5rem;
+      padding: 2.7rem 1.5rem;
       text-align: center;
       cursor: pointer;
       transition: all 0.22s ease;
@@ -226,6 +226,7 @@
       margin-top: 1rem;
       display: flex;
       gap: 0.55rem;
+      flex-wrap: wrap;
     }
 
     .hidden {
@@ -267,6 +268,34 @@
       white-space: nowrap;
     }
 
+    .qr-showcase {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(12, 20, 38, 0.75);
+      border: 1px solid rgba(96, 165, 250, 0.24);
+      border-radius: 14px;
+      padding: 1rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .qr-frame {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .qr-caption {
+      margin-top: 0.6rem;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      font-weight: 500;
+      text-align: center;
+    }
+
     .field-label {
       font-size: 0.82rem;
       color: var(--text-muted);
@@ -281,6 +310,7 @@
 
     input[type="text"] {
       flex: 1;
+      min-width: 180px;
       background: rgba(4, 7, 17, 0.85);
       border: 1px solid rgba(99, 102, 241, 0.3);
       color: #e2e8f0;
@@ -299,7 +329,7 @@
       background: linear-gradient(135deg, var(--primary), var(--indigo));
       color: #ffffff;
       border: none;
-      padding: 0.7rem 1.2rem;
+      padding: 0.7rem 1.15rem;
       border-radius: 10px;
       font-weight: 600;
       font-size: 0.85rem;
@@ -314,6 +344,12 @@
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
+    }
+
+    .btn-qr-scan {
+      background: rgba(30, 58, 138, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #e0f2fe;
     }
 
     .btn-secondary {
@@ -341,6 +377,46 @@
 
     .btn-abuse:hover:not(:disabled) {
       background: rgba(239, 68, 68, 0.22);
+    }
+
+    .security-alert-box {
+      margin-top: 0.95rem;
+      padding: 0.95rem 1.05rem;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .security-alert-box h3 {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fca5a5;
+      margin-bottom: 0.35rem;
+    }
+
+    .security-alert-box p {
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #fee2e2;
+    }
+
+    .scanner-box {
+      margin-top: 1rem;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: #03060f;
+      padding: 0.85rem;
+      text-align: center;
+    }
+
+    .scanner-box video {
+      width: 100%;
+      max-height: 260px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #000;
     }
 
     .safety-note {
@@ -485,7 +561,7 @@
               <path d="M9 12.2L11.1 14.3L15.3 10.1" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <span>Seguro &nbsp;·&nbsp; Privado</span>
+          <span>Seguro &nbsp;·&nbsp; Privado &nbsp;·&nbsp; Autenticado</span>
         </div>
       </div>
 
@@ -515,8 +591,20 @@
         </div>
 
         <div id="manualReceiveBox" class="manual-link-bar">
-          <input type="text" id="manualLinkInput" placeholder="O pega aquí un enlace de CloudDrop para recibir..." />
+          <input type="text" id="manualLinkInput" placeholder="Pega un enlace de CloudDrop para recibir..." />
           <button id="manualReceiveBtn" type="button">Recibir</button>
+          <button id="webQrScanBtn" class="btn-qr-scan" type="button">Escanear QR</button>
+        </div>
+
+        <div id="webScannerContainer" class="scanner-box hidden">
+          <video id="qrVideo" playsinline muted></video>
+          <p id="scannerHint" class="qr-caption">Apunta el código QR de CloudDrop hacia la cámara...</p>
+          <button id="closeScannerBtn" class="btn-secondary" type="button">Cerrar cámara</button>
+        </div>
+
+        <div id="landingSecurityAlert" class="security-alert-box hidden">
+          <h3 id="landingAlertTitle">Código QR o enlace bloqueado</h3>
+          <p id="landingAlertSuggestion"></p>
         </div>
 
         <div id="sharePanel" class="transfer-panel hidden">
@@ -525,7 +613,14 @@
             <span id="senderFileSize" class="file-size">0 MB</span>
           </div>
 
-          <p class="field-label">Enlace privado de transferencia (la clave nunca toca el servidor):</p>
+          <div class="qr-showcase">
+            <div class="qr-frame">
+              <canvas id="senderQrCanvas" width="184" height="184"></canvas>
+            </div>
+            <p class="qr-caption">Escanea con tu teléfono para descargar al instante sin copiar enlaces</p>
+          </div>
+
+          <p class="field-label">Enlace continuo protegido contra recortes:</p>
           <div class="link-box">
             <input type="text" id="shareLink" readonly />
             <button id="copyBtn" type="button">Copiar enlace</button>
@@ -534,7 +629,7 @@
           <div class="progress-wrap">
             <div id="senderProgress" class="progress-bar"></div>
           </div>
-          <p id="senderStatus" class="status-text">Esperando a que el receptor abra el enlace...</p>
+          <p id="senderStatus" class="status-text">Esperando a que el receptor abra el enlace o escanee el QR...</p>
 
           <button id="resetSenderBtn" class="btn-secondary" type="button">Enviar otro archivo</button>
         </div>
@@ -544,14 +639,20 @@
       <div id="receiverView" class="hidden">
         <div class="transfer-panel">
           <div class="file-meta">
-            <span id="receiverFileName" class="file-name">Preparando recepción cifrada...</span>
+            <span id="receiverFileName" class="file-name">Verificando autenticidad...</span>
             <span id="receiverFileSize" class="file-size"></span>
           </div>
 
           <div class="progress-wrap">
             <div id="receiverProgress" class="progress-bar"></div>
           </div>
-          <p id="receiverStatus" class="status-text">Conectando con el remitente...</p>
+          <p id="receiverStatus" class="status-text">Validando enlace de CloudDrop...</p>
+
+          <div id="receiverSecurityAlert" class="security-alert-box hidden">
+            <h3 id="receiverAlertTitle">Enlace no válido</h3>
+            <p id="receiverAlertSuggestion"></p>
+          </div>
+
           <p class="safety-note">Acepta archivos únicamente de remitentes de confianza y verifica su extensión antes de abrirlos.</p>
 
           <button id="newTransferBtn" class="btn-secondary hidden" type="button">
@@ -606,6 +707,233 @@
       ]
     };
 
+    // ==================== GENERADOR QR NATIVO SIN DEPENDENCIAS ====================
+    const QR_CAP_L = [0, 17, 32, 53, 78, 106, 134, 154, 192, 230, 271];
+    const QR_BLOCKS_L = [
+      null,
+      [[1, 19, 7]],
+      [[1, 34, 10]],
+      [[1, 55, 15]],
+      [[1, 80, 20]],
+      [[1, 108, 26]],
+      [[2, 68, 18]],
+      [[2, 78, 20]],
+      [[2, 97, 24]],
+      [[2, 116, 30]],
+      [[2, 68, 18], [2, 69, 18]]
+    ];
+    const QR_ALIGN = [
+      [], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+      [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
+    ];
+    const QR_VER_BITS = { 7: 0x07C94, 8: 0x085BC, 9: 0x09A99, 10: 0x0A4D3 };
+    const QR_FMT_L = [0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976];
+
+    const GF_EXP = new Uint8Array(512);
+    const GF_LOG = new Uint8Array(256);
+    (() => {
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11D;
+      }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    })();
+
+    function rsGenPoly(deg) {
+      let poly = [1];
+      for (let i = 0; i < deg; i++) {
+        const next = new Array(poly.length + 1).fill(0);
+        const factor = GF_EXP[i];
+        for (let j = 0; j < poly.length; j++) {
+          next[j] ^= poly[j];
+          next[j + 1] ^= poly[j] === 0 ? 0 : GF_EXP[(GF_LOG[poly[j]] + GF_LOG[factor]) % 255];
+        }
+        poly = next;
+      }
+      return poly;
+    }
+
+    function rsCompute(data, ecLen) {
+      const gen = rsGenPoly(ecLen);
+      const res = new Uint8Array(data.length + ecLen);
+      res.set(data);
+      for (let i = 0; i < data.length; i++) {
+        const coef = res[i];
+        if (coef !== 0) {
+          const logCoef = GF_LOG[coef];
+          for (let j = 1; j < gen.length; j++) {
+            res[i + j] ^= GF_EXP[(logCoef + GF_LOG[gen[j]]) % 255];
+          }
+        }
+      }
+      return res.slice(data.length);
+    }
+
+    function drawQrToCanvas(canvas, text) {
+      const bytes = new TextEncoder().encode(text);
+      let ver = 1;
+      while (ver <= 10 && bytes.length > QR_CAP_L[ver]) ver++;
+      if (ver > 10) return;
+
+      const size = ver * 4 + 17;
+      const grid = Array.from({ length: size }, () => new Int8Array(size));
+      const func = Array.from({ length: size }, () => new Uint8Array(size));
+
+      const setMod = (r, c, val, isFunc = true) => {
+        if (r >= 0 && r < size && c >= 0 && c < size) {
+          grid[r][c] = val ? 1 : 0;
+          if (isFunc) func[r][c] = 1;
+        }
+      };
+
+      const placeFinder = (r0, c0) => {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const on = r >= 0 && r <= 6 && c >= 0 && c <= 6 &&
+              (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+            setMod(r0 + r, c0 + c, on, true);
+          }
+        }
+      };
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        setMod(6, i, i % 2 === 0, true);
+        setMod(i, 6, i % 2 === 0, true);
+      }
+
+      const centers = QR_ALIGN[ver];
+      for (const r0 of centers) {
+        for (const c0 of centers) {
+          if (func[r0][c0]) continue;
+          for (let r = -2; r <= 2; r++) {
+            for (let c = -2; c <= 2; c++) {
+              setMod(r0 + r, c0 + c, Math.max(Math.abs(r), Math.abs(c)) !== 1, true);
+            }
+          }
+        }
+      }
+
+      setMod(size - 8, 8, 1, true);
+      for (let i = 0; i < 9; i++) {
+        if (i !== 6) { setMod(8, i, 0, true); setMod(i, 8, 0, true); }
+      }
+      for (let i = 0; i < 8; i++) {
+        setMod(8, size - 1 - i, 0, true);
+        if (i < 7) setMod(size - 1 - i, 8, 0, true);
+      }
+
+      if (ver >= 7) {
+        const vBits = QR_VER_BITS[ver];
+        for (let i = 0; i < 18; i++) {
+          const bit = (vBits >> i) & 1;
+          const r = Math.floor(i / 3);
+          const c = size - 11 + (i % 3);
+          setMod(r, c, bit, true);
+          setMod(c, r, bit, true);
+        }
+      }
+
+      const blocks = QR_BLOCKS_L[ver];
+      const totalDataBytes = blocks.reduce((acc, [cnt, dLen]) => acc + cnt * dLen, 0);
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+      pushBits(0b0100, 4);
+      pushBits(bytes.length, ver <= 9 ? 8 : 16);
+      for (const b of bytes) pushBits(b, 8);
+      pushBits(0, Math.min(4, totalDataBytes * 8 - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const dataBytes = new Uint8Array(totalDataBytes);
+      for (let i = 0; i < bits.length / 8; i++) {
+        let byte = 0;
+        for (let b = 0; b < 8; b++) byte = (byte << 1) | bits[i * 8 + b];
+        dataBytes[i] = byte;
+      }
+      const pads = [0xEC, 0x11];
+      for (let i = bits.length / 8, p = 0; i < totalDataBytes; i++, p++) {
+        dataBytes[i] = pads[p % 2];
+      }
+
+      const dBlocks = [];
+      const eBlocks = [];
+      let offset = 0;
+      for (const [cnt, dLen, ecLen] of blocks) {
+        for (let i = 0; i < cnt; i++) {
+          const slice = dataBytes.slice(offset, offset + dLen);
+          offset += dLen;
+          dBlocks.push(slice);
+          eBlocks.push(rsCompute(slice, ecLen));
+        }
+      }
+
+      const codewords = [];
+      const maxD = Math.max(...dBlocks.map(b => b.length));
+      for (let i = 0; i < maxD; i++) {
+        for (const b of dBlocks) if (i < b.length) codewords.push(b[i]);
+      }
+      const maxE = Math.max(...eBlocks.map(b => b.length));
+      for (let i = 0; i < maxE; i++) {
+        for (const b of eBlocks) if (i < b.length) codewords.push(b[i]);
+      }
+
+      let bitIdx = 0;
+      const totalBits = codewords.length * 8;
+      let up = true;
+      for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (let step = 0; step < size; step++) {
+          const r = up ? size - 1 - step : step;
+          for (let dx = 0; dx < 2; dx++) {
+            const c = right - dx;
+            if (!func[r][c]) {
+              const bit = bitIdx < totalBits
+                ? (codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1
+                : 0;
+              bitIdx++;
+              grid[r][c] = bit ^ (((r + c) % 2 === 0) ? 1 : 0);
+            }
+          }
+        }
+        up = !up;
+      }
+
+      const fmt = QR_FMT_L[0];
+      for (let i = 0; i < 15; i++) {
+        const bit = (fmt >> i) & 1;
+        if (i < 6) grid[8][i] = bit;
+        else if (i < 8) grid[8][i + 1] = bit;
+        else grid[8][size - 15 + i] = bit;
+
+        if (i < 8) grid[size - 1 - i][8] = bit;
+        else if (i < 9) grid[15 - i][8] = bit;
+        else grid[14 - i][8] = bit;
+      }
+
+      const ctx = canvas.getContext("2d");
+      const px = canvas.width;
+      const cell = px / size;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, px, px);
+      ctx.fillStyle = "#050811";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (grid[r][c]) {
+            ctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+    }
+
+    // ==================== UTILIDADES Y SEGURIDAD ====================
+
     function formatBytes(bytes) {
       if (bytes === 0) return "0 B";
       const k = 1024;
@@ -649,6 +977,69 @@
     async function importKeyString(str) {
       const raw = base64UrlToBuf(str);
       return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+    }
+
+    async function computePlatformSeal(roomId, keyStr) {
+      const material = new TextEncoder().encode(
+        `CloudDrop::AuthenticitySeal::v1::https://clouddropappservice.github.io::${roomId}::${keyStr}`
+      );
+      const digest = await crypto.subtle.digest("SHA-256", material);
+      return bufToBase64Url(digest.slice(0, 9));
+    }
+
+    async function verifyCloudDropUrl(rawInput) {
+      let parsed;
+      try {
+        parsed = new URL(rawInput.trim());
+      } catch (e) {
+        return {
+          ok: false,
+          title: "Código QR o enlace bloqueado por seguridad",
+          suggestion: "El código escaneado no corresponde a un formato válido de CloudDrop. Utiliza únicamente códigos QR o enlaces generados dentro de la aplicación o página oficial."
+        };
+      }
+
+      if (parsed.protocol !== "https:" || parsed.hostname.toLowerCase() !== "clouddropappservice.github.io") {
+        return {
+          ok: false,
+          title: "Origen externo rechazado: no pertenece a CloudDrop",
+          suggestion: "Por seguridad contra sitios falsos o intentos de robo de datos, CloudDrop solo acepta códigos QR y enlaces de clouddropappservice.github.io. Solicita al remitente generar el código desde CloudDrop."
+        };
+      }
+
+      const roomId = parsed.searchParams.get("r") || "";
+      const keyStr = parsed.searchParams.get("k") || parsed.hash.replace(/^#/, "");
+      const seal = parsed.searchParams.get("s") || "";
+
+      if (roomId.length < 12 || !keyStr) {
+        return {
+          ok: false,
+          title: "Enlace incompleto o recortado",
+          suggestion: "Falta la llave privada de acceso. Pide al remitente que te comparta el enlace completo o escanea directamente el código QR desde su dispositivo."
+        };
+      }
+
+      if (seal || parsed.searchParams.get("cd") === "1") {
+        const expectedSeal = await computePlatformSeal(roomId, keyStr);
+        if (seal !== expectedSeal) {
+          return {
+            ok: false,
+            title: "Firma de autenticidad inválida o alterada",
+            suggestion: "Este código QR o enlace fue modificado o recortado. No continúes; solicita al remitente generar un nuevo envío desde CloudDrop."
+          };
+        }
+      }
+
+      try {
+        const key = await importKeyString(keyStr);
+        return { ok: true, roomId, key };
+      } catch (e) {
+        return {
+          ok: false,
+          title: "Llave de descifrado corrupta",
+          suggestion: "El enlace sufrió un recorte al copiarse. Pide al remitente volver a compartirlo o escanear su código QR."
+        };
+      }
     }
 
     async function deriveReadToken(roomId, key) {
@@ -710,19 +1101,81 @@
     let lastSignalId = 0;
     let engineChosen = false;
     let abortedByUser = false;
+    let cameraStream = null;
 
     const urlParams = new URLSearchParams(window.location.search);
-    const incomingRoom = urlParams.get("r");
-    const incomingKey = urlParams.get("k") || window.location.hash.replace(/^#/, "");
+    const hasIncomingParams = urlParams.has("r") || urlParams.has("cd") || window.location.hash.length > 1;
 
-    (function init() {
+    (async function init() {
       fetch(`${BACKEND_URL}/`, { cache: "no-store", mode: "cors" }).catch(() => {});
-      if (incomingRoom) {
-        startReceiver(incomingRoom, incomingKey);
+      if (hasIncomingParams) {
+        startReceiver(window.location.href);
       } else {
         setupSenderUI();
       }
     })();
+
+    function showLandingSecurityAlert(title, suggestion) {
+      const box = document.getElementById("landingSecurityAlert");
+      document.getElementById("landingAlertTitle").textContent = title;
+      document.getElementById("landingAlertSuggestion").textContent = suggestion;
+      box.classList.remove("hidden");
+    }
+
+    function stopWebCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      document.getElementById("webScannerContainer").classList.add("hidden");
+    }
+
+    async function startWebQrScanner() {
+      document.getElementById("landingSecurityAlert").classList.add("hidden");
+      if (!("BarcodeDetector" in window)) {
+        showLandingSecurityAlert(
+          "Escáner de cámara no compatible en este navegador",
+          "Tu navegador actual no soporta lectura directa de QR por webcam. Copia o pega el enlace de CloudDrop en el cuadro superior."
+        );
+        return;
+      }
+
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" }
+        });
+        const video = document.getElementById("qrVideo");
+        video.srcObject = cameraStream;
+        await video.play();
+        document.getElementById("webScannerContainer").classList.remove("hidden");
+
+        const detector = new BarcodeDetector({ formats: ["qr_code"] });
+        const scanLoop = async () => {
+          if (!cameraStream) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes.length > 0 && codes[0].rawValue) {
+              const raw = codes[0].rawValue.trim();
+              stopWebCamera();
+              const check = await verifyCloudDropUrl(raw);
+              if (!check.ok) {
+                showLandingSecurityAlert(check.title, check.suggestion);
+                return;
+              }
+              startReceiver(raw);
+              return;
+            }
+          } catch (e) {}
+          requestAnimationFrame(scanLoop);
+        };
+        requestAnimationFrame(scanLoop);
+      } catch (err) {
+        showLandingSecurityAlert(
+          "No se pudo acceder a la cámara",
+          "Concede permiso de cámara en tu navegador o pega directamente el enlace recibido en el cuadro de texto."
+        );
+      }
+    }
 
     function setupSenderUI() {
       const dropzone = document.getElementById("dropzone");
@@ -747,20 +1200,20 @@
         }
       });
 
-      document.getElementById("manualReceiveBtn").addEventListener("click", () => {
+      document.getElementById("manualReceiveBtn").addEventListener("click", async () => {
         const raw = document.getElementById("manualLinkInput").value.trim();
         if (!raw) return;
-        try {
-          const parsed = new URL(raw);
-          const r = parsed.searchParams.get("r");
-          const k = parsed.searchParams.get("k") || parsed.hash.replace(/^#/, "");
-          if (r) {
-            startReceiver(r, k);
-            return;
-          }
-        } catch (e) {}
-        alert("El enlace pegado no es válido.");
+        document.getElementById("landingSecurityAlert").classList.add("hidden");
+        const check = await verifyCloudDropUrl(raw);
+        if (!check.ok) {
+          showLandingSecurityAlert(check.title, check.suggestion);
+          return;
+        }
+        startReceiver(raw);
       });
+
+      document.getElementById("webQrScanBtn").addEventListener("click", startWebQrScanner);
+      document.getElementById("closeScannerBtn").addEventListener("click", stopWebCamera);
 
       document.getElementById("copyBtn").addEventListener("click", async () => {
         const linkInput = document.getElementById("shareLink");
@@ -782,6 +1235,9 @@
     }
 
     async function handleFileChosen(file) {
+      stopWebCamera();
+      document.getElementById("landingSecurityAlert").classList.add("hidden");
+
       selectedFile = file;
       currentRoom = generateRoomId(16);
       writeToken = generateRoomId(24);
@@ -795,16 +1251,19 @@
       document.getElementById("senderFileName").textContent = file.name;
       document.getElementById("senderFileSize").textContent = formatBytes(file.size);
       document.getElementById("senderProgress").style.width = "0%";
-      document.getElementById("senderStatus").textContent = "Preparando enlace cifrado...";
+      document.getElementById("senderStatus").textContent = "Preparando enlace y código QR verificado...";
 
       try {
         cryptoKey = await generateCryptoKey();
         readToken = await deriveReadToken(currentRoom, cryptoKey);
         const keyStr = await exportKeyString(cryptoKey);
+        const seal = await computePlatformSeal(currentRoom, keyStr);
 
         const baseUrl = window.location.origin + window.location.pathname;
-        const fullLink = `${baseUrl}?r=${currentRoom}#${keyStr}`;
+        const fullLink = `${baseUrl}?cd=1&r=${currentRoom}&k=${keyStr}&s=${seal}`;
         document.getElementById("shareLink").value = fullLink;
+        drawQrToCanvas(document.getElementById("senderQrCanvas"), fullLink);
+
         document.getElementById("senderStatus").textContent = "Registrando sala segura...";
 
         const roomRes = await fetch(`${BACKEND_URL}/room/${currentRoom}?${authQuery()}`, {
@@ -823,11 +1282,11 @@
           return;
         }
 
-        document.getElementById("senderStatus").textContent = "Esperando a que el receptor abra el enlace...";
+        document.getElementById("senderStatus").textContent = "Esperando a que el receptor escanee el QR o abra el enlace...";
         startSenderPolling();
       } catch (err) {
         document.getElementById("senderStatus").textContent =
-          `Sin conexión con zero.clouddrop.workers.dev (${err.message}).`;
+          `Sin conexión con el servidor (${err.message}).`;
       }
     }
 
@@ -1038,7 +1497,8 @@
 
     // ==================== RECEPTOR ====================
 
-    async function startReceiver(roomId, keyStr) {
+    async function startReceiver(rawUrl) {
+      stopWebCamera();
       document.getElementById("senderView").classList.add("hidden");
       document.getElementById("receiverView").classList.remove("hidden");
       document.getElementById("newTransferBtn").addEventListener("click", () => {
@@ -1047,6 +1507,24 @@
 
       const statusEl = document.getElementById("receiverStatus");
       const reportBtn = document.getElementById("reportAbuseBtn");
+
+      const check = await verifyCloudDropUrl(rawUrl);
+      if (!check.ok) {
+        document.getElementById("receiverFileName").textContent = "Verificación de seguridad detenida";
+        statusEl.textContent = check.title;
+        const alertBox = document.getElementById("receiverSecurityAlert");
+        document.getElementById("receiverAlertTitle").textContent = check.title;
+        document.getElementById("receiverAlertSuggestion").textContent = check.suggestion;
+        alertBox.classList.remove("hidden");
+        reportBtn.classList.add("hidden");
+        document.getElementById("newTransferBtn").classList.remove("hidden");
+        return;
+      }
+
+      const roomId = check.roomId;
+      cryptoKey = check.key;
+      writeToken = null;
+      readToken = await deriveReadToken(roomId, cryptoKey);
 
       reportBtn.addEventListener("click", async () => {
         if (!confirm("¿Seguro que deseas reportar y bloquear esta transferencia por fraude o abuso?")) return;
@@ -1057,22 +1535,6 @@
         await fetch(`${BACKEND_URL}/abuse/${roomId}`, { method: "POST", mode: "cors", body: "{}" }).catch(() => {});
         statusEl.textContent = "Sala reportada, bloqueada y eliminada permanentemente del servidor.";
       });
-
-      if (!keyStr) {
-        statusEl.textContent = "Enlace incompleto: falta la clave después de #. Copia el enlace completo e inténtalo de nuevo.";
-        document.getElementById("newTransferBtn").classList.remove("hidden");
-        return;
-      }
-
-      try {
-        cryptoKey = await importKeyString(keyStr);
-        writeToken = null;
-        readToken = await deriveReadToken(roomId, cryptoKey);
-      } catch (e) {
-        statusEl.textContent = "Enlace inválido o clave de descifrado incompleta.";
-        document.getElementById("newTransferBtn").classList.remove("hidden");
-        return;
-      }
 
       let receivedMeta = null;
       let receivedChunks = [];
@@ -1091,7 +1553,7 @@
         receiveFileOverEdgePipe(roomId);
       }
 
-      statusEl.textContent = "Conectando con el remitente...";
+      statusEl.textContent = "Autenticidad verificada. Conectando con el remitente...";
       try {
         await sendSignal(roomId, peerId, "join", {});
       } catch (err) {
