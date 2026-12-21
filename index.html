@@ -699,6 +699,8 @@
     const P2P_CHUNK_SIZE = 64 * 1024;
     const PIPE_CHUNK_SIZE = 256 * 1024;
     const PIPE_PARALLEL_LANES = 2;
+    const MAX_RETRY_WINDOW_MS = 5 * 60 * 1000;
+    const HASH_MODE_V1 = "chunk-tree-v1";
 
     const ICE_SERVERS = {
       iceServers: [
@@ -932,7 +934,7 @@
       }
     }
 
-    // ==================== UTILIDADES Y SEGURIDAD ====================
+    // ==================== UTILIDADES, INTEGRIDAD Y RED ====================
 
     function formatBytes(bytes) {
       if (bytes === 0) return "0 B";
@@ -963,6 +965,38 @@
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return bytes.buffer;
+    }
+
+    async function sha256Raw(bufferOrBytes) {
+      const digest = await crypto.subtle.digest("SHA-256", bufferOrBytes);
+      return new Uint8Array(digest);
+    }
+
+    async function computeRootIntegrityHex(chunkDigests) {
+      const concat = new Uint8Array(chunkDigests.length * 32);
+      for (let i = 0; i < chunkDigests.length; i++) {
+        concat.set(chunkDigests[i], i * 32);
+      }
+      const rootBytes = await sha256Raw(concat);
+      return Array.from(rootBytes, b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function waitForOnlineOrDelay(ms = 1500) {
+      return new Promise(resolve => {
+        if (navigator.onLine) {
+          setTimeout(resolve, ms);
+          return;
+        }
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          window.removeEventListener("online", finish);
+          resolve();
+        };
+        window.addEventListener("online", finish, { once: true });
+        setTimeout(finish, ms);
+      });
     }
 
     async function generateCryptoKey() {
@@ -1293,6 +1327,7 @@
     function startSenderPolling() {
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(async () => {
+        if (!navigator.onLine) return;
         try {
           const res = await fetch(
             `${BACKEND_URL}/signal/${currentRoom}?after=${lastSignalId}&exclude=${peerId}&${authQuery()}`,
@@ -1372,30 +1407,49 @@
       await sendSignal(currentRoom, peerId, "offer", { sdp: offer.sdp });
     }
 
-    async function uploadPipeChunkWithRetry(roomId, seq, encryptedBuffer) {
+    async function uploadPipeChunkWithRetry(roomId, seq, encryptedBuffer, statusEl, chunkLabel) {
+      const start = Date.now();
       let attempts = 0;
+      let backoffMs = 400;
+
       while (!abortedByUser) {
+        if (!navigator.onLine) {
+          if (statusEl) statusEl.textContent = `Sin señal. Esperando conexión para reanudar (${chunkLabel})...`;
+          if (Date.now() - start > MAX_RETRY_WINDOW_MS) {
+            throw new Error(`Tiempo sin conexión agotado en ${chunkLabel}.`);
+          }
+          await waitForOnlineOrDelay(1500);
+          continue;
+        }
+
         try {
           const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}?${authQuery()}`, {
             method: "POST",
             mode: "cors",
             body: encryptedBuffer
           });
-          if (res.ok) return;
+          if (res.ok || res.status === 409) return;
           if (res.status === 403) {
             abortedByUser = true;
             throw new Error("Transferencia bloqueada por seguridad.");
           }
           if (res.status === 429) {
-            await sleep(200);
+            await sleep(250);
             continue;
           }
         } catch (e) {
           if (abortedByUser) throw e;
         }
+
         attempts++;
-        if (attempts >= 20) throw new Error(`Error al enviar bloque #${seq}`);
-        await sleep(500);
+        if (Date.now() - start > MAX_RETRY_WINDOW_MS) {
+          throw new Error(`No se pudo enviar ${chunkLabel}.`);
+        }
+        if (attempts >= 2 && statusEl) {
+          statusEl.textContent = `Conexión inestable. Reintentando ${chunkLabel}...`;
+        }
+        await sleep(backoffMs);
+        backoffMs = Math.min(5000, backoffMs * 2);
       }
     }
 
@@ -1404,47 +1458,79 @@
       const progressEl = document.getElementById("senderProgress");
       statusEl.textContent = "Modo: Puente cifrado CloudDrop...";
 
-      await sendSignal(currentRoom, peerId, "pipe-ready", {});
-
-      const totalChunks = selectedFile.size === 0 ? 1 : Math.ceil(selectedFile.size / PIPE_CHUNK_SIZE);
-      const metaBytes = new TextEncoder().encode(JSON.stringify({
-        name: selectedFile.name,
-        type: selectedFile.type || "application/octet-stream",
-        size: selectedFile.size,
-        chunkSize: PIPE_CHUNK_SIZE,
-        totalChunks
-      }));
-      const encryptedMeta = await encryptBuffer(cryptoKey, metaBytes.buffer);
-      await uploadPipeChunkWithRetry(currentRoom, 0, encryptedMeta);
-
-      let nextSeq = 1;
-      let uploadedBytes = 0;
-
-      const workers = Array.from({ length: PIPE_PARALLEL_LANES }, async () => {
-        while (!abortedByUser) {
-          const seq = nextSeq++;
-          if (seq > totalChunks) break;
-
-          const start = (seq - 1) * PIPE_CHUNK_SIZE;
-          const end = Math.min(selectedFile.size, start + PIPE_CHUNK_SIZE);
-          const sliceBuf = await selectedFile.slice(start, end).arrayBuffer();
-          const encryptedSlice = await encryptBuffer(cryptoKey, sliceBuf);
-
-          await uploadPipeChunkWithRetry(currentRoom, seq, encryptedSlice);
-
-          uploadedBytes += (end - start);
-          const pct = selectedFile.size > 0
-            ? Math.min(100, Math.round((uploadedBytes / selectedFile.size) * 100))
-            : 100;
-          progressEl.style.width = pct + "%";
-          statusEl.textContent = `Enviando (Puente cifrado): ${pct}% (${formatBytes(uploadedBytes)} / ${formatBytes(selectedFile.size)})`;
-        }
-      });
-
       try {
-        await Promise.all(workers);
+        await sendSignal(currentRoom, peerId, "pipe-ready", {});
+
+        const totalChunks = selectedFile.size === 0 ? 1 : Math.ceil(selectedFile.size / PIPE_CHUNK_SIZE);
+        const metaBytes = new TextEncoder().encode(JSON.stringify({
+          name: selectedFile.name,
+          type: selectedFile.type || "application/octet-stream",
+          size: selectedFile.size,
+          chunkSize: PIPE_CHUNK_SIZE,
+          totalChunks,
+          hasIntegrity: true,
+          hashMode: HASH_MODE_V1
+        }));
+        const encryptedMeta = await encryptBuffer(cryptoKey, metaBytes.buffer);
+        await uploadPipeChunkWithRetry(currentRoom, 0, encryptedMeta, statusEl, "información del archivo");
+
+        const chunkDigests = new Array(totalChunks);
+        let nextSeq = 1;
+        let uploadedBytes = 0;
+
+        if (selectedFile.size === 0) {
+          const emptyBuf = new ArrayBuffer(0);
+          chunkDigests[0] = await sha256Raw(emptyBuf);
+          const encryptedEmpty = await encryptBuffer(cryptoKey, emptyBuf);
+          await uploadPipeChunkWithRetry(currentRoom, 1, encryptedEmpty, statusEl, "bloque 1/1");
+        } else {
+          const workers = Array.from({ length: PIPE_PARALLEL_LANES }, async () => {
+            while (!abortedByUser) {
+              const seq = nextSeq++;
+              if (seq > totalChunks) break;
+
+              const start = (seq - 1) * PIPE_CHUNK_SIZE;
+              const end = Math.min(selectedFile.size, start + PIPE_CHUNK_SIZE);
+              const sliceBuf = await selectedFile.slice(start, end).arrayBuffer();
+              chunkDigests[seq - 1] = await sha256Raw(sliceBuf);
+              const encryptedSlice = await encryptBuffer(cryptoKey, sliceBuf);
+
+              await uploadPipeChunkWithRetry(
+                currentRoom,
+                seq,
+                encryptedSlice,
+                statusEl,
+                `bloque ${seq}/${totalChunks}`
+              );
+
+              uploadedBytes += (end - start);
+              const pct = Math.min(100, Math.round((uploadedBytes / selectedFile.size) * 100));
+              progressEl.style.width = pct + "%";
+              statusEl.textContent = `Enviando (Puente cifrado): ${pct}% (${formatBytes(uploadedBytes)} / ${formatBytes(selectedFile.size)})`;
+            }
+          });
+
+          await Promise.all(workers);
+        }
+
+        const rootHash = await computeRootIntegrityHex(chunkDigests);
+        const footerBytes = new TextEncoder().encode(JSON.stringify({
+          hashMode: HASH_MODE_V1,
+          hash: rootHash,
+          size: selectedFile.size,
+          totalChunks
+        }));
+        const encryptedFooter = await encryptBuffer(cryptoKey, footerBytes.buffer);
+        await uploadPipeChunkWithRetry(
+          currentRoom,
+          totalChunks + 1,
+          encryptedFooter,
+          statusEl,
+          "verificación final"
+        );
+
         progressEl.style.width = "100%";
-        statusEl.textContent = "Transferencia completada correctamente.";
+        statusEl.textContent = "Transferencia verificada y completada correctamente.";
       } catch (err) {
         statusEl.textContent = `Error en envío: ${err.message}`;
       }
@@ -1472,27 +1558,41 @@
       const progressEl = document.getElementById("senderProgress");
       statusEl.textContent = "Modo: Directo P2P...";
 
-      const meta = JSON.stringify({
-        name: selectedFile.name,
-        type: selectedFile.type || "application/octet-stream",
-        size: selectedFile.size
-      });
-      await sendEncryptedP2PPacket(1, new TextEncoder().encode(meta).buffer);
+      try {
+        const meta = JSON.stringify({
+          name: selectedFile.name,
+          type: selectedFile.type || "application/octet-stream",
+          size: selectedFile.size,
+          hasIntegrity: true,
+          hashMode: HASH_MODE_V1
+        });
+        await sendEncryptedP2PPacket(1, new TextEncoder().encode(meta).buffer);
 
-      let offset = 0;
-      while (offset < selectedFile.size) {
-        const slice = selectedFile.slice(offset, offset + P2P_CHUNK_SIZE);
-        const buf = await slice.arrayBuffer();
-        await sendEncryptedP2PPacket(2, buf);
-        offset += buf.byteLength;
+        const chunkDigests = [];
+        let offset = 0;
+        while (offset < selectedFile.size) {
+          const slice = selectedFile.slice(offset, offset + P2P_CHUNK_SIZE);
+          const buf = await slice.arrayBuffer();
+          chunkDigests.push(await sha256Raw(buf));
+          await sendEncryptedP2PPacket(2, buf);
+          offset += buf.byteLength;
 
-        const pct = Math.min(100, Math.round((offset / selectedFile.size) * 100));
-        progressEl.style.width = pct + "%";
-        statusEl.textContent = `Enviando (Directo P2P): ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
+          const pct = Math.min(100, Math.round((offset / selectedFile.size) * 100));
+          progressEl.style.width = pct + "%";
+          statusEl.textContent = `Enviando (Directo P2P): ${pct}% (${formatBytes(offset)} / ${formatBytes(selectedFile.size)})`;
+        }
+
+        const rootHash = await computeRootIntegrityHex(chunkDigests);
+        const eofBytes = new TextEncoder().encode(JSON.stringify({
+          hashMode: HASH_MODE_V1,
+          hash: rootHash,
+          size: selectedFile.size
+        }));
+        await sendEncryptedP2PPacket(3, eofBytes.buffer);
+        statusEl.textContent = "Transferencia verificada y completada correctamente.";
+      } catch (err) {
+        statusEl.textContent = `Error en envío directo: ${err.message}`;
       }
-
-      await sendEncryptedP2PPacket(3, new ArrayBuffer(0));
-      statusEl.textContent = "Transferencia completada correctamente.";
     }
 
     // ==================== RECEPTOR ====================
@@ -1538,11 +1638,13 @@
 
       let receivedMeta = null;
       let receivedChunks = [];
+      let receivedChunkDigests = [];
       let receivedBytes = 0;
       let p2pOfferReceived = false;
       let p2pChannelOpened = false;
       let pipeReceiverStarted = false;
       let pendingIce = [];
+      let p2pReceiveChain = Promise.resolve();
       lastSignalId = 0;
 
       function startEdgePipeReceiverOnce() {
@@ -1566,7 +1668,7 @@
       }, 2500);
 
       pollTimer = setInterval(async () => {
-        if (abortedByUser) return;
+        if (abortedByUser || !navigator.onLine) return;
         try {
           const res = await fetch(
             `${BACKEND_URL}/signal/${roomId}?after=${lastSignalId}&exclude=${peerId}&${authQuery()}`,
@@ -1613,30 +1715,58 @@
                 if (pollTimer) clearInterval(pollTimer);
                 const channel = e.channel;
                 channel.binaryType = "arraybuffer";
-                channel.onmessage = async ev => {
-                  if (abortedByUser) return;
-                  const decrypted = new Uint8Array(await decryptBuffer(cryptoKey, ev.data));
-                  const packetType = decrypted[0];
-                  const body = decrypted.slice(1);
+                channel.onmessage = ev => {
+                  // Cola secuencial para garantizar orden exacto de bloques y verificación
+                  p2pReceiveChain = p2pReceiveChain.then(async () => {
+                    if (abortedByUser) return;
+                    const decrypted = new Uint8Array(await decryptBuffer(cryptoKey, ev.data));
+                    const packetType = decrypted[0];
+                    const body = decrypted.slice(1);
 
-                  if (packetType === 1) {
-                    receivedMeta = JSON.parse(new TextDecoder().decode(body));
-                    receivedChunks = [];
-                    receivedBytes = 0;
-                    document.getElementById("receiverFileName").textContent = receivedMeta.name;
-                    document.getElementById("receiverFileSize").textContent = formatBytes(receivedMeta.size);
-                  } else if (packetType === 2 && receivedMeta) {
-                    receivedChunks.push(body);
-                    receivedBytes += body.byteLength;
-                    const pct = Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100));
-                    document.getElementById("receiverProgress").style.width = pct + "%";
-                    statusEl.textContent = `Recibiendo (Directo P2P): ${pct}%`;
-                  } else if (packetType === 3 && receivedMeta) {
-                    const blob = new Blob(receivedChunks, { type: receivedMeta.type });
-                    triggerDownload(blob, receivedMeta.name);
-                    statusEl.textContent = "Archivo descifrado y guardado en tu dispositivo.";
+                    if (packetType === 1) {
+                      receivedMeta = JSON.parse(new TextDecoder().decode(body));
+                      receivedChunks = [];
+                      receivedChunkDigests = [];
+                      receivedBytes = 0;
+                      document.getElementById("receiverFileName").textContent = receivedMeta.name;
+                      document.getElementById("receiverFileSize").textContent = formatBytes(receivedMeta.size);
+                    } else if (packetType === 2 && receivedMeta) {
+                      receivedChunks.push(body);
+                      if (receivedMeta.hasIntegrity) {
+                        receivedChunkDigests.push(await sha256Raw(body));
+                      }
+                      receivedBytes += body.byteLength;
+                      const pct = receivedMeta.size > 0
+                        ? Math.min(100, Math.round((receivedBytes / receivedMeta.size) * 100))
+                        : 100;
+                      document.getElementById("receiverProgress").style.width = pct + "%";
+                      statusEl.textContent = `Recibiendo (Directo P2P): ${pct}%`;
+                    } else if (packetType === 3 && receivedMeta) {
+                      statusEl.textContent = "Verificando integridad del archivo...";
+                      if (receivedMeta.hasIntegrity && body.byteLength > 0) {
+                        const eofObj = JSON.parse(new TextDecoder().decode(body));
+                        const computedHash = await computeRootIntegrityHex(receivedChunkDigests);
+                        if (eofObj.size !== receivedBytes || computedHash !== (eofObj.hash || "").toLowerCase()) {
+                          statusEl.textContent = "Error de integridad: el archivo recibido no coincide con el original. Intenta nuevamente.";
+                          document.getElementById("newTransferBtn").classList.remove("hidden");
+                          return;
+                        }
+                      } else if (receivedMeta.size > 0 && receivedBytes !== receivedMeta.size) {
+                        statusEl.textContent = "El archivo quedó incompleto. Intenta nuevamente.";
+                        document.getElementById("newTransferBtn").classList.remove("hidden");
+                        return;
+                      }
+
+                      const blob = new Blob(receivedChunks, { type: receivedMeta.type });
+                      triggerDownload(blob, receivedMeta.name);
+                      document.getElementById("receiverProgress").style.width = "100%";
+                      statusEl.textContent = "Archivo verificado y guardado en tu dispositivo.";
+                      document.getElementById("newTransferBtn").classList.remove("hidden");
+                    }
+                  }).catch(err => {
+                    statusEl.textContent = `Error al verificar el archivo: ${err.message}`;
                     document.getElementById("newTransferBtn").classList.remove("hidden");
-                  }
+                  });
                 };
               };
 
@@ -1661,9 +1791,23 @@
       }, 400);
     }
 
-    async function downloadPipeChunkBlocking(roomId, seq, maxWaitMs = 120000) {
+    async function downloadPipeChunkBlocking(roomId, seq, statusEl, chunkLabel, maxWaitMs = MAX_RETRY_WINDOW_MS) {
       const start = Date.now();
+      let backoffMs = 250;
+      let offlineAnnounced = false;
+
       while (!abortedByUser) {
+        if (!navigator.onLine) {
+          offlineAnnounced = true;
+          if (statusEl) statusEl.textContent = `Sin señal. Esperando conexión para reanudar (${chunkLabel})...`;
+          if (Date.now() - start > maxWaitMs) {
+            throw new Error(`Tiempo sin conexión agotado en ${chunkLabel}.`);
+          }
+          await waitForOnlineOrDelay(1500);
+          continue;
+        }
+
+        let retryServer = false;
         try {
           const res = await fetch(`${BACKEND_URL}/pipe/${roomId}/${seq}?${authQuery()}`, {
             cache: "no-store",
@@ -1674,13 +1818,23 @@
             abortedByUser = true;
             throw new Error("Esta sala fue bloqueada o el enlace expiró.");
           }
+          if (res.status === 429 || res.status >= 500) {
+            retryServer = true;
+          }
         } catch (e) {
           if (abortedByUser) throw e;
+          retryServer = true;
         }
+
         if (Date.now() - start > maxWaitMs) {
-          throw new Error(`Tiempo de espera agotado en bloque #${seq}`);
+          throw new Error(`Tiempo de espera agotado en ${chunkLabel}.`);
         }
-        await sleep(220);
+
+        if (retryServer && !offlineAnnounced && statusEl) {
+          statusEl.textContent = `Conexión inestable. Reintentando ${chunkLabel}...`;
+        }
+        await sleep(backoffMs);
+        backoffMs = retryServer ? Math.min(4000, backoffMs * 2) : 250;
       }
       throw new Error("Descarga detenida.");
     }
@@ -1691,38 +1845,81 @@
 
       try {
         statusEl.textContent = "Modo: Puente cifrado CloudDrop...";
-        const encryptedMeta = await downloadPipeChunkBlocking(roomId, 0, 90000);
+        const encryptedMeta = await downloadPipeChunkBlocking(
+          roomId,
+          0,
+          statusEl,
+          "información del archivo",
+          MAX_RETRY_WINDOW_MS
+        );
         const metaPlain = await decryptBuffer(cryptoKey, encryptedMeta);
         const meta = JSON.parse(new TextDecoder().decode(metaPlain));
 
-        const totalChunks = meta.totalChunks || (meta.size === 0 ? 1 : Math.ceil(meta.size / PIPE_CHUNK_SIZE));
+        const chunkSize = meta.chunkSize || PIPE_CHUNK_SIZE;
+        const totalChunks = meta.totalChunks || (meta.size === 0 ? 1 : Math.ceil(meta.size / chunkSize));
+        const hasIntegrity = Boolean(meta.hasIntegrity);
+
         document.getElementById("receiverFileName").textContent = meta.name;
         document.getElementById("receiverFileSize").textContent = formatBytes(meta.size);
 
         const orderedBlobs = new Array(totalChunks);
+        const chunkDigests = new Array(totalChunks);
         let nextSeq = 1;
         let receivedBytes = 0;
+        let workerError = null;
 
         const workers = Array.from({ length: PIPE_PARALLEL_LANES }, async () => {
-          while (!abortedByUser) {
-            const seq = nextSeq++;
-            if (seq > totalChunks) break;
+          try {
+            while (!abortedByUser && !workerError) {
+              const seq = nextSeq++;
+              if (seq > totalChunks) break;
 
-            const encChunk = await downloadPipeChunkBlocking(roomId, seq, 120000);
-            const plainChunk = await decryptBuffer(cryptoKey, encChunk);
-            orderedBlobs[seq - 1] = plainChunk;
+              const encChunk = await downloadPipeChunkBlocking(
+                roomId,
+                seq,
+                statusEl,
+                `bloque ${seq}/${totalChunks}`,
+                MAX_RETRY_WINDOW_MS
+              );
+              const plainChunk = await decryptBuffer(cryptoKey, encChunk);
+              orderedBlobs[seq - 1] = plainChunk;
+              if (hasIntegrity) {
+                chunkDigests[seq - 1] = await sha256Raw(plainChunk);
+              }
 
-            receivedBytes += plainChunk.byteLength;
-            const pct = meta.size > 0
-              ? Math.min(100, Math.round((receivedBytes / meta.size) * 100))
-              : 100;
-            progressEl.style.width = pct + "%";
-            statusEl.textContent = `Recibiendo (Puente cifrado): ${pct}% (${formatBytes(receivedBytes)} / ${formatBytes(meta.size)})`;
+              receivedBytes += plainChunk.byteLength;
+              const pct = meta.size > 0
+                ? Math.min(100, Math.round((receivedBytes / meta.size) * 100))
+                : 100;
+              progressEl.style.width = pct + "%";
+              statusEl.textContent = `Recibiendo (Puente cifrado): ${pct}% (${formatBytes(receivedBytes)} / ${formatBytes(meta.size)})`;
+            }
+          } catch (err) {
+            if (!workerError) workerError = err;
           }
         });
 
         await Promise.all(workers);
+        if (workerError) throw workerError;
         if (abortedByUser) return;
+
+        statusEl.textContent = "Verificando integridad del archivo...";
+        if (hasIntegrity) {
+          const encFooter = await downloadPipeChunkBlocking(
+            roomId,
+            totalChunks + 1,
+            statusEl,
+            "comprobación final",
+            MAX_RETRY_WINDOW_MS
+          );
+          const footerObj = JSON.parse(new TextDecoder().decode(await decryptBuffer(cryptoKey, encFooter)));
+          const computedHash = await computeRootIntegrityHex(chunkDigests);
+          if (footerObj.size !== receivedBytes || computedHash !== (footerObj.hash || "").toLowerCase()) {
+            throw new Error("El archivo recibido no coincide con el original. Intenta descargarlo nuevamente.");
+          }
+        } else if (meta.size > 0 && receivedBytes !== meta.size) {
+          throw new Error("El archivo quedó incompleto. Intenta descargarlo nuevamente.");
+        }
 
         const finalBlob = new Blob(orderedBlobs, { type: meta.type || "application/octet-stream" });
         triggerDownload(finalBlob, meta.name);
@@ -1733,10 +1930,11 @@
         }).catch(() => {});
 
         progressEl.style.width = "100%";
-        statusEl.textContent = "Archivo descifrado y guardado en tu dispositivo.";
+        statusEl.textContent = "Archivo verificado y guardado en tu dispositivo.";
         document.getElementById("newTransferBtn").classList.remove("hidden");
       } catch (err) {
         statusEl.textContent = `No se pudo completar la descarga: ${err.message}`;
+        document.getElementById("newTransferBtn").classList.remove("hidden");
       }
     }
 
